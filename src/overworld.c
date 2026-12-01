@@ -4,6 +4,8 @@
 #include "cable_club.h"
 #include "credits.h"
 #include "event_data.h"
+#include "item.h"
+#include "constants/items.h"
 #include "event_object_movement.h"
 #include "event_scripts.h"
 #include "field_camera.h"
@@ -349,6 +351,9 @@ static void Overworld_ResetStateOnContinue(void)
     ChooseAmbientCrySpecies();
     UpdateLocationHistoryForRoamer();
     RoamerMoveToOtherLocationSet();
+    // there's two different code paths for continuing a saved game,
+    // but they both call this function
+    GiveEventTickets();
 }
 
 // Routines related to game stats
@@ -1686,6 +1691,25 @@ static void FieldCB_ShowMapNameOnContinue(void)
     if (gMapHeader.showMapName == TRUE)
         ShowMapNamePopup(FALSE);
     FieldCB_WarpExitFadeFromBlack();
+}
+
+// Every time the player opens the game, 
+// give them the Aurora Ticket and Mystic Ticket
+// if they don't already have them
+static void GiveEventTickets(void)
+{
+    // enable all the flags required to actually use the tickets
+    // this replicates the logic used by the VC release 
+    // in src\post_battle_event_funcs.c
+    if (!CheckBagHasItem(ITEM_AURORA_TICKET, 1))
+    {
+        AddBagItem(ITEM_AURORA_TICKET, 1);
+        FlagSet(FLAG_ENABLE_SHIP_BIRTH_ISLAND);
+        FlagSet(FLAG_RECEIVED_AURORA_TICKET);
+        AddBagItem(ITEM_MYSTIC_TICKET, 1);
+        FlagSet(FLAG_ENABLE_SHIP_NAVEL_ROCK);
+        FlagSet(FLAG_RECEIVED_MYSTIC_TICKET);
+    }
 }
 
 void CB2_ContinueSavedGame(void)

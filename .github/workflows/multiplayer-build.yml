@@ -1,0 +1,67 @@
+name: FireRed multiplayer development build
+
+on:
+  push:
+    branches:
+      - "multiplayer/**"
+    paths:
+      - ".github/workflows/multiplayer-build.yml"
+      - "src/**"
+      - "include/**"
+      - "data/**"
+      - "asm/**"
+      - "Makefile"
+      - "make_tools.mk"
+      - "config.mk"
+      - "tools/**"
+  pull_request:
+    paths:
+      - ".github/workflows/multiplayer-build.yml"
+      - "src/**"
+      - "include/**"
+      - "data/**"
+      - "asm/**"
+      - "Makefile"
+      - "make_tools.mk"
+      - "config.mk"
+      - "tools/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firered-multiplayer-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-firered:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes build-essential gcc-arm-none-eabi binutils-arm-none-eabi libpng-dev
+
+      - name: Build FireRed with modern ARM GCC
+        run: make -j2 firered_modern
+
+      - name: Verify ROM output
+        run: |
+          test -s pokefirered_modern.gba
+          file pokefirered_modern.gba
+          sha1sum pokefirered_modern.gba
+
+      - name: Upload ROM and map
+        uses: actions/upload-artifact@v4
+        with:
+          name: pokefirered-modern-gba
+          path: |
+            pokefirered_modern.gba
+            pokefirered_modern.map
+          if-no-files-found: error
+          retention-days: 14

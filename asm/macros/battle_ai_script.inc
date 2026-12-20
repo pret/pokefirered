@@ -557,6 +557,14 @@
 	.byte 0x5e
 	.endm
 
+	@ For AI_TARGET, only checks moves the target has been seen using
+	.macro if_has_move_with_split battler:req, split:req, ptr:req
+	.byte 0x5f
+	.byte \battler
+	.byte \split
+	.4byte \ptr
+	.endm
+
 @ useful script macros
 	.macro get_curr_move_type
 	get_type AI_TYPE_MOVE

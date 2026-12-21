@@ -51,8 +51,13 @@ built from this repository.
 | Talk to someone | `talkto ID`, with the ID from `info` |
 | Read a sign or object | stand beside it, `face DIR`, `talk` |
 | Get through dialogue | `talk`; it stops at choices and battles |
-| Battle | `fight` to the end, or `fight MOVE TURNS` to look between turns |
-| Menus, bag, switching, running, catching | `press` and `shot` |
+| Go to another map | `travel MAP` or `travel MAP X,Y` (names as in `data/maps`) |
+| Battle | `fight` uses the best move to the end; `fight MOVE TURNS` to look between turns |
+| Flee, catch | `run`; `hunt` to find something, weaken it, then `throw` |
+| Heal at a Pokemon Center | `heal` |
+| Train | stand on a map with wild Pokemon, `grind LEVEL` (heals itself) |
+| New move offered | `learn SLOT` forgets that move; `fight` declines |
+| Shops, items, switching, party order | `press` and `shot` |
 | Try several branches | `mark NAME`, later `back NAME` |
 | Experiment without losing the main game | `-s OTHER "back NAME" ...` |
 | Inspect a variable | `read SYMBOL BYTES` (static symbols work too) |
@@ -82,7 +87,15 @@ built from this repository.
 - NPCs wander, so use `talkto` instead of coordinates.
 - Near a map border, objects from the neighbouring map are loaded too, with IDs that
   can repeat. `talkto` considers only the current map.
-- `goto` does not surf, cut, use strength or cross maps.
+- `goto` stays on one map; `travel` crosses them. Neither surfs, cuts or uses strength.
+- `travel` fights wild Pokemon and trainers it meets. It hands back for low HP, a new
+  move, a loss, or a script that is not a battle. Read the text, act, and repeat it.
+- It cannot foresee story scripts, such as Saffron's thirsty guards. If a script turns
+  you back, travel by waypoints around it (for Saffron, the Underground Paths).
+- "No walkable route" is usually true: a Cut tree, an item or a person is in the way.
+  In Mt. Moon B2F, for example, you must take a fossil before the exit opens.
+- Strange layouts (spinner tiles, ice, teleport mazes, boulders, switches) need
+  `map`, `goto`, `walk` and `shot`.
 
 **Dialogue**
 - Never mash A blindly: it accepts the nickname prompt and types "AAAAAAAAAA".
@@ -93,12 +106,16 @@ built from this repository.
 - "Still busy" usually means a long cutscene: run `talk` again, or `shot`.
 
 **Battles**
-- `fight` dismisses text with B, which also declines learning a move or switching.
+- `fight` stops for a new move and when HP falls below 30%; repeat it to carry on.
+  It declines the offer to switch, and sends out the highest-level healthy Pokemon
+  after a faint.
+- Pressing B during an evolution cancels it. The battle commands press A there.
 - The first rival battle and the old man use their own battle controllers. `fight`
   matches any function ending in `HandleInputChooseMove`; keep that suffix when
   adding a controller.
-- It does not handle fainted-party selection, an empty PP slot or target choice in
-  double battles. It gives up as "stuck"; continue with `press` and `shot`.
+- The best move is the strongest by power, type, accuracy and PP. It never picks
+  status moves. Double battles are coded for but untested.
+- If it gives up as "stuck", continue with `press` and `shot`.
 
 **Struct changes**
 - The tool looks symbols up in `pokefirered.elf`, so moved variables are fine, but
@@ -124,3 +141,19 @@ Work in short batches, with a `shot` at each choice:
 5. Lab: `goto 8,5`, `face U`, `talk`, `press A`, `talk`, `press B`, `talk`.
 6. `goto 6,8` triggers the rival. `wait 400`, then `fight`. Losing is survivable.
 7. `goto 6,12` leaves the lab; Route 1 is north of `12,1`.
+
+## Long playthroughs
+
+Play as a sensible person would, so that the result says something about the game:
+
+- Scripts do the legwork; you decide the team, moves, when to train, and what to buy.
+- Do not use `back` to undo a loss or a failed catch. Keep it for tool failures and
+  say when you used it. Do not read hidden data (enemy party, IVs, hidden items).
+- Train to roughly the next gym's level, not far beyond it.
+- Save in-game and `writesav build/playtest/NAME.sav` at each milestone.
+- Chain several commands per call, and print little: `shot` only for menus, puzzles
+  and visual checks. Text from `talk` is usually enough.
+- Keep a short log in `build/playtest/LOG.md` (progress, team, problems found), so
+  the run survives a context summary or a new session.
+- Separate game problems from tool problems. Fix a tool problem in `playtest.py` once,
+  instead of working around it repeatedly.

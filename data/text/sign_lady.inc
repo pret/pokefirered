@@ -19,13 +19,3 @@ PalletTown_Text_PressStartToOpenMenu::
 PalletTown_Text_SignsAreUsefulArentThey::
 	.string "Please deliver that to\n"
 	.string "PROF. OAK!$"
-
-PalletTown_Text_LookCopiedTrainerTipsSign::
-	.string "Look, look!\p"
-	.string "I copied what it said on one of\n"
-	.string "those TRAINER TIPS signs!$"
-
-@ Used by NPC
-PalletTown_Text_PressStartToOpenMenuCopy::
-	.string "TRAINER TIPS!\p"
-	.string "Press START to open the MENU!$"

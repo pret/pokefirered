@@ -4487,8 +4487,18 @@ static void UpdateFriendBarObjs(void)
     if (friendship < 0) friendship = 0;
     if (friendship > 255) friendship = 255;
 
-    numWholeTiles = friendship / pointsPerTile;         // 0..6 whole filled tiles
-    remainder     = friendship % pointsPerTile;         // remainder within current tile
+    // pointsPerTile is rounded up (6 * 43 = 258), so max friendship would otherwise
+    // never reach 6 whole tiles. Treat max as full, like UpdateHpBarObjs does for full HP.
+    if (friendship == pointsMax)
+    {
+        numWholeTiles = tilesFillCount;
+        remainder     = 0;
+    }
+    else
+    {
+        numWholeTiles = friendship / pointsPerTile;     // 0..5 whole filled tiles
+        remainder     = friendship % pointsPerTile;     // remainder within current tile
+    }
 
     // 1) Set all fill tiles empty first
     for (i = 2; i <= 7; i++)

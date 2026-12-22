@@ -88,3 +88,8 @@ FuchsiaCity_Gym_EventScript_GymStatuePostVictory::
 	msgbox FuchsiaCity_Gym_Text_GymStatuePlayerWon
 	releaseall
 	end
+
+FuchsiaCity_Gym_EventScript_ExitBlocker::
+	goto_if_unset FLAG_DEFEATED_KOGA, EventScript_GymExitBlocker
+	releaseall
+	end

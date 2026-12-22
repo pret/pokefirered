@@ -9,9 +9,11 @@ Reads, relative to the pokefirered repo root:
 Usage:
   python3 tools/encounter_page.py                       # repo = cwd, writes ./encounter_tables.html
   python3 tools/encounter_page.py --repo ~/repos/pokefirered -o /tmp/enc.html
+  python3 tools/encounter_page.py --static -o share.html   # no-JS version for sharing
 """
 import argparse
 import datetime
+import html as html_lib
 import json
 import re
 import subprocess
@@ -44,6 +46,9 @@ def parse_args():
                    help="output HTML path (default: ./encounter_tables.html)")
     p.add_argument("--label", default=None,
                    help="source label shown on the page (default: git branch @ short hash)")
+    p.add_argument("--static", action="store_true",
+                   help="pre-render every table into the HTML with no JavaScript "
+                        "(for sharing / viewers that don't run JS); drops search and filters")
     return p.parse_args()
 
 
@@ -192,12 +197,75 @@ def main():
     if not (repo / ENCOUNTERS).exists():
         sys.exit(f"error: {repo / ENCOUNTERS} not found; pass --repo <pokefirered root>")
     data = build_data(repo, args.label or git_label(repo))
-    payload = json.dumps(data, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
-    html = TEMPLATE.replace("__DATA__", payload)
+    html = render_static(data) if args.static else render_dynamic(data)
     out = args.output.expanduser()
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html, encoding="utf-8")
     print(f"wrote {out} ({len(data['maps'])} tables, {len(data['species'])} species)")
+
+
+def render_dynamic(data):
+    """JS-rendered page: data embedded as JSON, cards drawn in the browser."""
+    payload = json.dumps(data, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
+    return TEMPLATE.replace("__DATA__", payload)
+
+
+def render_static(data):
+    """Pre-rendered page: same markup the JS would draw, no script, all versions in order."""
+    esc = html_lib.escape
+    species = data["species"]
+    meta = data["meta"]
+
+    def slug(*parts):
+        return "-".join(re.sub(r"[^a-z0-9]+", "-", p.lower()).strip("-") for p in parts)
+
+    def species_of(maps):
+        return {r[0] for m in maps for x in m["m"] for r in x["rows"]}
+
+    def card(m):
+        sp = species_of([m])
+        j = sum(species[i][1] == "J" for i in sp)
+        h = sum(species[i][1] == "H" for i in sp)
+        sub = f"{len(sp)} species" + (f" · {j} Johto" if j else "") + (f" · {h} Hoenn" if h else "")
+        blocks = []
+        for x in m["m"]:
+            rows = []
+            for si, lo, hi, pct in x["rows"]:
+                name, gen = species[si]
+                lv = f"Lv {lo}" if lo == hi else f"Lv {lo}–{hi}"
+                rows.append(f'<tr><td><i class="g {esc(gen)}"></i>{esc(name)}</td><td class="lv">{lv}</td>'
+                            f'<td class="pc"><div class="bar"><span style="width:{min(100, pct)}%"></span>'
+                            f'<em>{pct:g}%</em></div></td></tr>')
+            blocks.append(f'<div class="mh"><span>{esc(x["l"])}</span><span>rate {x["r"]}</span></div>'
+                          f'<table><tbody>{"".join(rows)}</tbody></table>')
+        return f'<article><h3>{esc(m["n"])}</h3><div class="sub">{esc(sub)}</div>{"".join(blocks)}</article>'
+
+    nav, body = [], []
+    for v in meta["versions"]:
+        vmaps = [m for m in data["maps"] if m["v"] == v]
+        sp = species_of(vmaps)
+        stats = "".join(f"<div><b>{n}</b>{label}</div>" for n, label in (
+            (len(vmaps), "tables"), (len(sp), "distinct species"),
+            (sum(species[i][1] == "J" for i in sp), "Johto species"),
+            (sum(species[i][1] == "H" for i in sp), "Hoenn species")))
+        links = []
+        body.append(f'<h2 class="ver" id="{slug(v)}">{esc(v)}</h2><div class="stats">{stats}</div>')
+        for c in meta["categories"]:
+            cmaps = [m for m in vmaps if m["c"] == c]
+            if not cmaps:
+                continue
+            links.append(f'<a href="#{slug(v, c)}">{esc(c)}</a>')
+            body.append(f'<section id="{slug(v, c)}"><h2>{esc(c)}</h2>'
+                        f'<div class="grid">{"".join(card(m) for m in cmaps)}</div></section>')
+        nav.append(f'<p><a href="#{slug(v)}"><b>{esc(v)}</b></a> {" · ".join(links)}</p>')
+
+    page = TEMPLATE
+    page = page.replace('<p id="src"></p>',
+                        f'<p id="src">Source: {esc(meta["source"])} · generated {esc(meta["generated"])}</p>')
+    page = re.sub(r"<!--controls-->.*?<!--/controls-->", f'<nav class="vnav">{"".join(nav)}</nav>', page, flags=re.S)
+    page = page.replace('<main class="wrap" id="list"></main>', f'<main class="wrap" id="list">{"".join(body)}</main>')
+    page = re.sub(r"<!--script-->.*?<!--/script-->", "", page, flags=re.S)
+    return page
 
 
 TEMPLATE = r"""<!DOCTYPE html>
@@ -246,11 +314,11 @@ button:focus-visible,#q:focus-visible{outline:3px solid var(--hoenn);outline-off
   </div>
 </header>
 <div class="wrap">
-  <div class="controls">
+  <!--controls--><div class="controls">
     <div class="seg" id="ver" role="group" aria-label="Game version"></div>
     <input id="q" type="search" placeholder="Search a map or Pokémon" aria-label="Search a map or Pokémon">
     <div class="chips" id="cats" role="group" aria-label="Area type"></div>
-  </div>
+  </div><!--/controls-->
   <div class="legend"><span><i class="g K"></i>Kanto</span><span><i class="g J"></i>Johto</span><span><i class="g H"></i>Hoenn</span><span>Chance = share of encounters for that method; level is the min–max across its slots.</span></div>
 </div>
 <style>
@@ -272,9 +340,11 @@ td.pc{width:7.5em}
 .g.K{background:var(--kanto)}.g.J{background:var(--johto)}.g.H{background:var(--hoenn)}
 tr.hit td:first-child{font-weight:700;color:var(--red)}
 .empty{padding:48px 0;color:var(--mute)}
+.vnav{padding-block:16px;border-bottom:1px solid var(--line)}.vnav p{margin:4px 0}.vnav a{color:var(--ink)}
+h2.ver{font-size:clamp(32px,4vw,44px);margin:40px 0 0;color:var(--red)}
 </style>
 <main class="wrap" id="list"></main>
-<script id="data" type="application/json">__DATA__</script>
+<!--script--><script id="data" type="application/json">__DATA__</script>
 <script>
 {
 const D = JSON.parse(document.getElementById('data').textContent);
@@ -331,7 +401,7 @@ addEventListener('claude:export', e => e.detail.setRows('#list', visible().flatM
 }))))));
 render();
 }
-</script>
+</script><!--/script-->
 </body>
 </html>
 """

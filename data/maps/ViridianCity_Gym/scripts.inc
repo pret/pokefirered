@@ -103,3 +103,8 @@ ViridianCity_Gym_EventScript_GymStatuePostVictory::
 	msgbox ViridianCity_Gym_Text_GymStatuePlayerWon
 	releaseall
 	end
+
+ViridianCity_Gym_EventScript_ExitBlocker::
+	goto_if_unset FLAG_DEFEATED_LEADER_GIOVANNI, EventScript_GymExitBlocker
+	releaseall
+	end

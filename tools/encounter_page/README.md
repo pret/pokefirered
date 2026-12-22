@@ -8,6 +8,7 @@ Builds a single, self-contained HTML page showing every map's wild encounter tab
 python3 tools/encounter_page/encounter_page.py                  # run from repo root, writes ./encounter_tables.html
 python3 tools/encounter_page/encounter_page.py -o /tmp/enc.html # choose output location
 python3 tools/encounter_page/encounter_page.py --repo ~/repos/pokefirered --label "dev @ 401fa15"
+python3 tools/encounter_page/encounter_page.py --static -o share.html   # no-JS copy for sharing
 ```
 
 | Option | Default | Meaning |
@@ -15,6 +16,7 @@ python3 tools/encounter_page/encounter_page.py --repo ~/repos/pokefirered --labe
 | `--repo PATH` | current directory | pokefirered repo root |
 | `-o`, `--output PATH` | `./encounter_tables.html` | where to write the page (parent folders are created) |
 | `--label TEXT` | `<branch> @ <short hash>` from git | source line shown in the page header |
+| `--static` | off | write every table into the HTML with no JavaScript, for sharing or for viewers that don't run JS (e.g. Android's HTML Viewer). Shows both versions in turn, with jump links instead of search and filters. About 4–5× larger. |
 
 Requires Python 3.9+, standard library only. Git is optional; it's used only for the default label, which also flags uncommitted edits to the encounter JSON.
 

@@ -18,7 +18,7 @@ Format per entry:
 - Summary: Introduce recurring challenger characters — Brittany (fun rival), Jer (her younger brother), Nick (mysterious ex-champion, older brother to Jer/Brittany), Ben (competitive second rival), Yang — who reappear as challengers throughout the game.
 - Motivation: Deepen rivalry/narrative beyond the single canon rival; sets up post-game narrative hooks via Nick.
 - Status: In progress
-- Implementation notes: SL-2 is an early breadcrumb for Nick's arc. AW-5 tracks the work: Brittany (Viridian Forest), Nick (Cerulean), and Ben (Mt Moon) have first encounters. Jer and Yang are not yet implemented. Trainer-ID headroom is blocked on PF-15.
+- Implementation notes: SL-2 is an early breadcrumb for Nick's arc. AW-5 tracks the work: Brittany (Viridian Forest), Nick (Cerulean), and Ben (Mt Moon) have first encounters. Jer and Yang are not yet implemented. Trainer-ID headroom is resolved by AW-10 (54 IDs free).
 - Added: 2026-09-11
 
 ## [SL-2] Viridian PC old man hints Nick is a former champion

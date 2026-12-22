@@ -94,6 +94,8 @@ Format per entry:
   - Related fix (commit f86f2135a): removed the three remaining Cut trees in Celadon Gym. They walled off Erika while the exit blocker kept the player inside, so entering without Cut trapped the player.
   - Verified in play: after beating each leader, all four gatekeepers let the player back in without stopping them. With the leader unbeaten, Vermilion refused a party of 4 and admitted 3, and Cerulean admitted 3. Erika can be reached without Cut on a fresh entry.
   - Verified with a temporary build without the flag check, on saves with the story vars already advanced: all four gatekeepers fired.
+  - Extension (commit b657f42bd): added the missing officials at Fuchsia (Koga) and Saffron (Sabrina), limit 4 each, with the same trigger and flag check. Saffron's official uses `FLAG_HIDE_SAFFRON_CIVILIANS`, so he appears once Silph Co. is cleared and the Rocket grunt leaves the gym door.
+    - Verified in play: both refuse 5, admit 4, and let a party of 5 back in after the leader is beaten. The unbeaten Saffron cases used a temporary build with that gym's exit blocker disabled, to walk out of a save made inside.
   - Left: see refusals in play at Pewter (3+ Pokémon), Cerulean (4+) and Celadon (5+). Close once confirmed in an end-to-end playtest.
 - Added: 2026-12-22
 

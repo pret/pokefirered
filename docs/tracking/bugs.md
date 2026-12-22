@@ -19,7 +19,7 @@ Format per entry:
 ## Open
 
 ## [BG-3] Game hard-freezes on Unown encounters in Pokémon Tower 3F–6F
-- Status: Open
+- Status: Needs testing
 - Severity: High
 - Repro:
   1. Load (local, gitignored) `playtests/2026-12-22-run2-cyndaquil/saves/tower2f.sav` (any save that can reach the Tower works).
@@ -34,7 +34,12 @@ Format per entry:
   - Data: remove Unown from the Tower tables, or move it to the Tanoby chambers.
   - Code guard, so a future table edit can't reintroduce it: in `GenerateWildMon`, only use `sUnownLetterSlots` when the player is in a Tanoby chamber. Otherwise use `CreateMonWithNature`, or `GenerateUnownPersonalityByLetter(Random() % NUM_UNOWN_FORMS)`. Bounds-check `chamber` either way.
   - Optional: have the encounter-table tooling (encounter-page.py) flag Unown outside Tanoby.
+- Fix (commit c9a6a5cab, branch `bug/unown-crash-encounter`): Unown stays in the Tower. New `ChooseUnownLetter` (src/wild_encounter.c:243) uses `sUnownLetterSlots` only inside the seven Tanoby chambers (map group and number both checked) and returns `Random() % NUM_UNOWN_FORMS` everywhere else. Encounter tables unchanged.
+  - Verified, in temporary builds with every Tower 4F slot set to Unown: the old code froze in 2 of 4 encounters; the fixed code started 25 of 25 battles.
+  - Verified, with a temporary self-test: all 7 chambers x 12 slots still give their table letter, and all 28 letters appear in the Tower.
+  - Left: close once confirmed fixed in an end-to-end playtest. The optional encounter-page.py check was not done.
 - Added: 2026-12-22
+- Last updated: 2026-12-22
 
 ## [BG-4] Johto/Hoenn evolutions are always cancelled before the National Dex (incl. Johto/Hoenn starters)
 - Status: Open

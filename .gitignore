@@ -62,3 +62,4 @@ prefabs.json
 .vscode/*.*
 *.js
 *.sym
+playtests/

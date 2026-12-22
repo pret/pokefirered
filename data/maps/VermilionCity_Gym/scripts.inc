@@ -286,3 +286,8 @@ VermilionCity_Gym_EventScript_GymStatuePostVictory::
 	msgbox VermilionCity_Gym_Text_GymStatuePlayerWon
 	releaseall
 	end
+
+VermilionCity_Gym_EventScript_ExitBlocker::
+	goto_if_unset FLAG_DEFEATED_LT_SURGE, EventScript_GymExitBlocker
+	releaseall
+	end

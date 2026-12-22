@@ -708,3 +708,8 @@ CinnabarIsland_Gym_EventScript_OpenDoor6::
 	setmetatile  6, 10, METATILE_CinnabarGym_Floor, 0
 	setmetatile  7, 10, METATILE_CinnabarGym_Floor_ShadeDiagonal, 0
 	return
+
+CinnabarIsland_Gym_EventScript_ExitBlocker::
+	goto_if_unset FLAG_DEFEATED_BLAINE, EventScript_GymExitBlocker
+	releaseall
+	end

@@ -68,3 +68,8 @@ CeruleanCity_Gym_EventScript_GymStatuePostVictory::
 	msgbox CeruleanCity_Gym_Text_GymStatuePlayerWon
 	releaseall
 	end
+
+CeruleanCity_Gym_EventScript_ExitBlocker::
+	goto_if_unset FLAG_DEFEATED_MISTY, EventScript_GymExitBlocker
+	releaseall
+	end

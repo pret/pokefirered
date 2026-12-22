@@ -266,6 +266,7 @@ VermilionCity_EventScript_HarborSign::
 	end
 
 VermilionCity_EventScript_GymEntrance::
+	goto_if_set FLAG_DEFEATED_LT_SURGE, EventScript_ReleaseEnd
 	lock
 	applymovement LOCALID_VERMILLION_GYMKEEPER, VermilionCity_Mov_GuardHalt
 	applymovement LOCALID_PLAYER, VermilionCity_Mov_PlayerStepBack

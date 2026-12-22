@@ -365,7 +365,7 @@
       "x": 31,
       "y": 22,
       "elevation": 3,
-      "var": "VAR_MAP_SCENE_CERULEAN_CITY_RIVAL",
+      "var": "VAR_TEMP_2",
       "var_value": "0",
       "script": "CeruleanCity_EventScript_GymEntrance"
     }

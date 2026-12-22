@@ -419,6 +419,7 @@ CeruleanCity_EventScript_Nick::
 	end
 
 CeruleanCity_EventScript_GymEntrance::
+	goto_if_set FLAG_DEFEATED_MISTY, EventScript_ReleaseEnd
 	lock
 	applymovement LOCALID_CERULEAN_GYMKEEPER, CeruleanCity_Mov_GuardHalt
 	applymovement LOCALID_PLAYER, CeruleanCity_Mov_PlayerStepBack

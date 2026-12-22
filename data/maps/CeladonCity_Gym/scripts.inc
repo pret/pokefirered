@@ -82,3 +82,8 @@ CeladonCity_Gym_EventScript_GymStatuePostVictory::
 	msgbox CeladonCity_Gym_Text_GymStatuePlayerWon
 	releaseall
 	end
+
+CeladonCity_Gym_EventScript_ExitBlocker::
+	goto_if_unset FLAG_DEFEATED_ERIKA, EventScript_GymExitBlocker
+	releaseall
+	end

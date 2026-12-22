@@ -94,3 +94,8 @@ SaffronCity_Gym_EventScript_GymStatuePostVictory::
 	msgbox SaffronCity_Gym_Text_GymStatuePlayerWon
 	releaseall
 	end
+
+SaffronCity_Gym_EventScript_ExitBlocker::
+	goto_if_unset FLAG_DEFEATED_SABRINA, EventScript_GymExitBlocker
+	releaseall
+	end

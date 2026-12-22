@@ -35,6 +35,7 @@ static EWRAM_DATA struct WildEncounterData sWildEncounterData = {};
 static EWRAM_DATA bool8 sWildEncountersDisabled = FALSE;
 
 static bool8 UnlockedTanobyOrAreNotInTanoby(void);
+static u8 ChooseUnownLetter(u8 slot);
 static u32 GenerateUnownPersonalityByLetter(u8 letter);
 static bool8 IsWildLevelAllowedByRepel(u8 level);
 static void ApplyFluteEncounterRateMod(u32 *rate);
@@ -226,7 +227,6 @@ static bool8 UnlockedTanobyOrAreNotInTanoby(void)
 static void GenerateWildMon(u16 species, u8 level, u8 slot)
 {
     u32 personality;
-    s8 chamber;
     ZeroEnemyPartyMons();
     if (species != SPECIES_UNOWN)
     {
@@ -234,10 +234,21 @@ static void GenerateWildMon(u16 species, u8 level, u8 slot)
     }
     else
     {
-        chamber = gSaveBlock1Ptr->location.mapNum - MAP_NUM(MAP_SEVEN_ISLAND_TANOBY_RUINS_MONEAN_CHAMBER);
-        personality = GenerateUnownPersonalityByLetter(sUnownLetterSlots[chamber][slot]);
+        personality = GenerateUnownPersonalityByLetter(ChooseUnownLetter(slot));
         CreateMon(&gEnemyParty[0], species, level, USE_RANDOM_IVS, TRUE, personality, FALSE, 0);
     }
+}
+
+// Each Tanoby chamber has its own set of letters. Anywhere else, any letter can appear.
+static u8 ChooseUnownLetter(u8 slot)
+{
+    s32 chamber = gSaveBlock1Ptr->location.mapNum - MAP_NUM(MAP_SEVEN_ISLAND_TANOBY_RUINS_MONEAN_CHAMBER);
+
+    if (gSaveBlock1Ptr->location.mapGroup == MAP_GROUP(MAP_SEVEN_ISLAND_TANOBY_RUINS_MONEAN_CHAMBER)
+     && chamber >= 0 && chamber < (s32)ARRAY_COUNT(sUnownLetterSlots))
+        return sUnownLetterSlots[chamber][slot];
+
+    return Random() % NUM_UNOWN_FORMS;
 }
 
 static u32 GenerateUnownPersonalityByLetter(u8 letter)

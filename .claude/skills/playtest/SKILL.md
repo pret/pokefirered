@@ -9,6 +9,33 @@ description: Build pokefirered and play-test it headlessly as a player (walk, ta
 repository root; `--help` lists every command. Only load the `pokefirered.gba`
 built from this repository.
 
+## Expected use: the script does chores, you play the game
+
+This division is deliberate; keep to it when playing and when extending the tool. Runs
+should differ from game to game, because the player's choices and the game's luck differ.
+
+- **Script:** mundane, procedural work with an obvious next step, such as walking, getting
+  through dialogue, routine battles, healing, training to a level you chose, and menus.
+- **You:** decisions that shape the run, such as the starter, who to catch and raise,
+  movesets, purchases, TMs, where to go next, when to train and to what level, how to
+  approach gym leaders and rivals, and what to do after a loss.
+
+The flow is a loop: check the state (`info`, `shot`), decide, give one command or a short
+chain, read why it stopped, decide again. Choose from what this run has shown you, not
+from a fixed plan or a previous run's team.
+
+The autopilot also makes some battle choices: switches, Potions, and which move a new one
+replaces. That suits routine battles. For the ones that matter, play the turns yourself with
+`fight MOVE 1`, `switch N` and `use ITEM N`. `fight MOVE TURNS` also stops when a new move is
+offered: answer with `learn SLOT`, or `press` and `shot` to decline. When a level-up move
+matters, fight that way, because a forgotten move is not easily recovered.
+
+When extending `playtest.py`:
+- Add a command for a chore that keeps costing steps and that any player would do the same way.
+- Do not add scripted routes, story walkthroughs, fixed teams or shopping lists, boss
+  strategies, or a command that plays a whole section of the game.
+- If a command meets a major decision, make it stop and report instead of choosing.
+
 ## The loop
 
 1. **Build.** A new worktree has no compiler, because `tools/agbcc` is gitignored:
@@ -123,7 +150,8 @@ built from this repository.
 - The autopilot (`fight`, `travel`, `clear`, `catch`, `train`) switches to a clearly better
   matchup, drinks up to four Potions against trainers, flees hopeless wild battles and
   picks which move a new one replaces. It judges by types, its own stats and the foe's
-  level and HP bar, never by hidden stats. Decisions land in LOG.md; overrule with `teach`.
+  level and HP bar, never by hidden stats. Decisions land in LOG.md; to make them
+  yourself, see "Expected use" above.
 - Between battles it cures poison and paralysis from the bag, and puts the lowest-level fit
   Pokemon in the lead, so the team shares experience.
 - `clear` finds trainers from the map data, and walks back to heal when the party is worn out.
@@ -184,7 +212,8 @@ write there too, so experiments never reach the run folder.
 
 Play as a sensible person would, so that the result says something about the game:
 
-- You decide the team, purchases, TMs and route; the scripts do the rest.
+- Follow "Expected use" above: you make the major decisions, and the script does the chores.
+  Log each major decision with its reason (`log TEXT`).
 - Beat every trainer on each route and in each dungeon and gym (`clear`), and grind only if
   that leaves the team clearly short of the next gym. Otherwise the run says nothing
   about the game's balance. Log any grinding with the reason.

@@ -93,8 +93,8 @@ When extending `playtest.py`:
 | Flee, catch | `run`; `catch SPECIES NICKNAME`, or `hunt` and `throw` by hand |
 | Teach a TM or HM | `teach TM39 N SLOT`; `flash`; `travel` uses Cut and Flash itself |
 | PC, sign, switch | `check X,Y`; `trashcans` for Vermilion Gym |
-| Heal at a Pokemon Center | `heal` |
-| Train | `clear` first; only then `train LEVEL` where wild Pokemon live |
+| Heal | `heal`: at a Pokemon Center, or from the bag inside an unbeaten gym |
+| Train | `clear` first; then `gym MAP` for the limit, and `train LEVEL` where wild Pokemon live |
 | Keep someone out of the lead | `bench NAME` (HM users, catches you will not raise) |
 | New game | `new "intro NAME RIVAL [GIRL]"` ends in the bedroom |
 | Name something | `type NAME` on the naming screen; `nickname NAME` after a catch |
@@ -164,7 +164,8 @@ When extending `playtest.py`:
   free before the next opponent comes out: `switch N`, or `fight MOVE` to stay in.
 - Between battles it cures poison and paralysis from the bag, and puts the lowest-level fit
   Pokemon in the lead, so the team shares experience.
-- `clear` finds trainers from the map data, and walks back to heal when the party is worn out.
+- `clear` finds trainers from the map data, and walks back to heal when the party is worn out
+  (in a gym it uses the bag and fights on). It stops after a loss.
   Trainers whose script does more than battle (Mt. Moon's fossil collector, gym leaders,
   rivals) are not listed: use `talkto`, then battle.
 - Pressing B during an evolution cancels it. The battle commands press A there.
@@ -222,20 +223,41 @@ write there too, so experiments never reach the run folder.
 
 ## Long playthroughs
 
-Play as a sensible person would, so that the result says something about the game:
+The objective is to play the game and report back, not to beat it without losing. Losing
+battles and whiting out are completely fine: they are results. Never grind, spend, reload or
+play over-cautiously just to avoid a loss. After one, log it, decide what a player would do
+next, and carry on. Play as a sensible person would, so that the result says something
+about the game:
 
 - Follow "Expected use" above: you make the major decisions, and the script does the chores.
   Log each major decision with its reason (`log TEXT`).
-- Beat every trainer on each route and in each dungeon and gym (`clear`), and grind only if
-  that leaves the team clearly short of the next gym. Otherwise the run says nothing
-  about the game's balance. Log any grinding with the reason.
-- Before each gym leader: `clear` the gym, `heal`, `milestone before-LEADER`. After winning:
-  `snap LEADER-win`, `milestone badgeN`. Those include the party and Trainer Card screenshots.
-  Add milestones at new towns and before long dungeons.
+- Beat every trainer on each route and in each dungeon and gym (`clear`) before considering
+  any grinding.
+- **Grinding is limited by the next gym leader's levels.** Choose the gym with `gym MAP`, which
+  prints the leader's average and highest level and nothing else about the team.
+  - Aim for within one level of the leader's average, and grind only members below that.
+  - Grind up to the leader's highest level only after losing to that leader, and never past it.
+    `train` and `grind` enforce both limits. Levels gained from trainers are not limited.
+  - The tool logs how much was needed (levels, battles, play time, and a total per gym). Add
+    the reason with `log`, and give the totals per gym in the report.
+- **A gym is one attempt.** Once inside, you stay until you beat the leader or white out, so do
+  everything else first: `heal`, shop for healing items, `milestone before-GYM`.
+  - The game enforces this where an official guards the exit; keep to it in every gym. The tool
+    refuses to `travel` out. Do not walk out with `goto` or `walk` either.
+  - `clear GYM` beats the gym's trainers and heals from the bag between them. Use healing items
+    liberally there: the Potion ration applies only during a battle. Then `heal` (which also
+    uses the bag inside a gym) and `milestone before-LEADER`, and challenge the leader.
+  - Officials outside some gyms also limit the party size. Read the number, then deposit
+    members at a Pokemon Center's PC (`press` and `shot`).
+  - After winning: `snap LEADER-win`, `milestone badgeN`. After whiting out, the whole gym
+    attempt starts again; trainers already beaten stay beaten.
+- Milestones include the party and Trainer Card screenshots. Add them at new towns and before
+  long dungeons.
 - When a stretch is hard (a loss, several faints, Potions running out), log what made it so
   and name the last .sav before it, so that the user can load it and judge for themselves.
 - Do not use `back` or an older save to undo a loss or a failed catch. Keep them for tool
-  failures and say when you used them. Do not read hidden data (enemy party, IVs, hidden items).
+  failures and say when you used them. Do not read hidden data (enemy party, IVs, hidden
+  items); the levels that `gym` prints are the only exception.
 - Chain several commands per call and filter the output; allow calls up to 5 minutes, since a
   dungeon can take 3. Use `shot` only for menus, puzzles and visual checks.
 - Separate game problems from tool problems, with the trigger and steps to reproduce. Fix a

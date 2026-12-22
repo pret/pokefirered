@@ -23,7 +23,8 @@ on from the same frame. Quote commands that take an argument ("goto 6,8").
                       a move, `switch` or `use`; plain `fight` shows the state
   run                 flee from a wild battle
   travel MAP [X,Y]    walk to another map, battling on the way; stops for decisions
-  heal                walk to the nearest Pokemon Center and heal
+  heal                walk to the nearest Pokemon Center and heal; inside a gym
+                      whose leader is unbeaten, use items from the bag instead
   hunt                walk in the grass here until a wild Pokemon appears
   check X,Y           walk up to a sign, PC or other fixture and press A
   catch SPECIES [NICKNAME [GRASS_LEVEL]]
@@ -33,6 +34,7 @@ on from the same frame. Quote commands that take an argument ("goto 6,8").
   clear MAP ...       fight every trainer on these maps and pick up items in view,
                       healing as needed
   trainers MAP ...    list trainers not beaten yet
+  gym MAP|none        aim for this gym: shows how far you may grind for its leader
   train LEVEL [N ...] grind party members (default all) up to LEVEL, here
   bench NAME ...      keep these out of the lead (no names: nobody)
   teach TM39 N [SLOT] teach a TM or HM to member N, forgetting move 1-4
@@ -178,10 +180,12 @@ class Game:
             m = re.match(r'#define OBJ_EVENT_GFX_(\w+)\s+(\d+)', line)
             if m:
                 self.gfx.setdefault(int(m[2]), m[1])
+        self.leader_class = int(re.search(r'#define TRAINER_CLASS_LEADER\s+(\d+)', open(os.path.join(ROOT, 'include/constants/trainers.h')).read())[1])
         self.key_classes = {int(m[1]) for m in re.finditer(r'#define TRAINER_CLASS_(?:%s)\s+(\d+)' % '|'.join(KEY_CLASSES),
                                                            open(os.path.join(ROOT, 'include/constants/trainers.h')).read())}
         # Builds with a physical/special split store it in each move; otherwise the type decides.
         self.split = bool(re.search(r'struct BattleMove\s*\{[^}]*\bsplit;', open(os.path.join(ROOT, 'include/pokemon.h')).read()))
+        self.lost = False  # whether the last battle was lost
         self.record = None  # the battle in progress; it is kept with each savestate
         self.last_mon, self.spotted, self.items_seen = None, set(), {}
         self.resting = False  # `grind` and `heal` choose the lead themselves
@@ -888,6 +892,11 @@ class Game:
             if not self.in_battle():
                 outcome = self.get('B', 'gBattleOutcome')
                 result = {1: 'won', 2: 'lost', 3: 'drew', 4: 'ran', 7: 'caught'}.get(outcome, str(outcome))
+                self.lost = result == 'lost'
+                opponent = self.get('H', 'gTrainerBattleOpponent_A')
+                if self.lost and mine and opponent not in self.config.setdefault('lost to', []):
+                    self.config['lost to'].append(opponent)
+                    self.keep_config()
                 if not record.get('reported'):
                     self.report_battle(result, record)
                 self.record = None
@@ -1244,13 +1253,92 @@ class Game:
         near = [self.map_name(i) for n, i in flat.items() if key in n]
         die(f'no map "{name}"' + (f'; did you mean {", ".join(near[:12])}?' if near else ''))
 
+    # --- gyms ---
+    def leader(self, ids):
+        """A gym's leader: trainer number, whether beaten, and party levels. None on other maps."""
+        if not self.map_name(ids).endswith('_Gym'):
+            return None
+        events = self.get('I', self.get('I', self.get('I', 'gMapGroups', ids[0] * 4), ids[1] * 4), 4)
+        for i in range(self.get('B', events)):
+            script = self.get('I', self.get('I', events, 4), i * 24 + 16)
+            code = self.mem(script, 64) if script else b''
+            for at in range(len(code) - 4):  # look for its trainerbattle command
+                n = struct.unpack_from('<H', code, at + 2)[0]
+                if code[at] == 0x5C and code[at + 1] < 10 and 0 < n < 0x300:
+                    kind, trainer = self.get('BB', 'gTrainers', n * 40)
+                    if trainer == self.leader_class:
+                        size, party = self.get('BxxxI', 'gTrainers', n * 40 + 32)
+                        step = 16 if kind & 1 else 8  # custom moves make the entries longer
+                        return n, bool(self.flag(0x500 + n)), [self.get('B', party, k * step + 2) for k in range(size)]
+
+    def sealed(self):
+        """Whether we are in a gym with an unbeaten leader. The rule is to stay until winning or whiting out."""
+        found = self.leader(self.map_id())
+        return bool(found and not found[1])
+
+    def grind_limit(self):
+        """(highest level to grind to, why); the level is None if no gym was chosen."""
+        name = self.config.get('gym')
+        if not name:
+            return None, 'choose the gym you are preparing for first: `gym MAP` (or `gym none` for no limit)'
+        if name == 'none':
+            return 100, 'no gym'
+        n, _, levels = self.leader(self.find_map(name))
+        mean, top = sum(levels) / len(levels), max(levels)
+        if n in self.config.get('lost to', []):
+            return top, f'{name}: after a defeat, up to the leader\'s highest level'
+        return min(top, round(mean) + 1), f'{name}: average {mean:.1f}, highest {top}; the highest is allowed only after a defeat'
+
+    def aim(self, name):
+        if name != 'none':
+            ids = self.find_map(name)
+            if not self.leader(ids):
+                return print('no gym leader on that map')
+            name = self.map_name(ids)
+        self.config['gym'] = name
+        self.keep_config()
+        limit, why = self.grind_limit()
+        print(f'grind limit L{limit} ({why}); party:', ', '.join(f"{m['name']} L{m['level']}" for m in self.party()))
+
+    def keep_config(self):
+        with open(os.path.join(OUT, self.session + '.json'), 'w') as f:
+            json.dump(self.config, f)
+
+    def restore(self):
+        """Heal from the bag, outside battle, without wasting much. The battle ration does not apply."""
+        used = collections.Counter()
+        stock = lambda: dict(self.pockets()[1]['items'])
+        for i in range(len(self.party())):
+            if not self.party()[i]['hp']:
+                revive = next((n for n in ('REVIVE', 'MAX REVIVE') if n in stock()), None)
+                if revive and self.do_item(revive, self.key_of(i)):
+                    used[revive] += 1
+            for _ in range(10):
+                m, have = self.party()[i], [v for n, v in POTIONS.items() if n in stock()]
+                gap = m['top'] - m['hp']
+                if not m['hp'] or not have or not (gap >= min(have) or m['hp'] <= m['top'] / 2):
+                    break
+                before = stock()
+                if not self.use_best_potion(i):
+                    break
+                used.update(n for n in POTIONS if before.get(n, 0) > stock().get(n, 0))
+        self.tend()
+        if used:
+            self.note('healed from the bag: ' + ', '.join(f'{n} x{k}' for n, k in used.items()) + f'; party at {self.fitness():.0%}')
+        return self.party_alive()
+
     def travel(self, name, spot=None):
         ids = self.find_map(name)
+        if self.sealed() and ids != self.map_id():
+            return print('not allowed: beat the gym leader or white out before leaving')
         if self.follow(lambda at, x, y, _: at == ids and (not spot or (x, y) == spot), name, careful=True):
             print('arrived:', self.map_name(ids), self.player()[:2])
             return True
 
     def heal(self):
+        if self.sealed():
+            self.restore()
+            return print(f'in a gym, so healed from the bag only; party at {self.fitness():.0%}')
         centers = {(g, i) for g, group in enumerate(self.maps) for i, n in enumerate(group) if n.endswith('PokemonCenter_1F')}
         if not self.follow(lambda at, *_: at in centers, 'a Pokemon Center'):
             return False
@@ -1265,9 +1353,11 @@ class Game:
             return False
         self.face('U')
         with contextlib.redirect_stdout(io.StringIO()) as said:
-            ok = self.talk(20) == 'choice'
-            self.tap('A')
-            for _ in range(6):
+            asked = self.talk(200)
+            ok = asked in ('choice', 'free')  # some builds heal without asking
+            if asked == 'choice':
+                self.tap('A')
+            for _ in range(6 if asked == 'choice' else 0):
                 ok = ok and self.talk(200) == 'free'
                 if not self.locked():
                     break
@@ -1491,10 +1581,12 @@ class Game:
         self.run(20)
         self.party_cursor(self.menu_slot(key))
         self.tap('A')
-        for _ in range(30):
+        for n in range(30):
             self.run(40)
             if stock() < before:
                 break
+            if not fighting and n > 3:
+                self.tap('B')  # in the field, a message waits for a button before the item is spent
         used = stock() < before
         if used and rationed and self.record:
             self.record['potions'][key.hex()] = self.record['potions'].get(key.hex(), 0) + 1
@@ -1766,6 +1858,11 @@ class Game:
         self.back_out()
         self.show_bag()
 
+    def seconds(self):
+        save = self.get('I', 'gSaveBlock2Ptr')
+        hours, minutes, seconds = self.get('HBB', save, 0xE)
+        return hours * 3600 + minutes * 60 + seconds
+
     def clock(self):
         return 'play time %d:%02d:%02d' % self.get('HBB', self.get('I', 'gSaveBlock2Ptr'), 0xE)
 
@@ -1897,24 +1994,30 @@ class Game:
     def clear(self, names):
         """Beat every reachable trainer on some maps, collecting the items we walk past."""
         areas, tried = [self.find_map(n) for n in names], collections.Counter()
+        self.lost = False
         for _ in range(200):
             if not self.free():
                 self.settle(200)
                 if not self.free() and not self.interrupted():
                     return print('clear stopped: something needs a decision')
-            if not self.tend():
+            if self.lost:
+                return print('clear stopped: the battle was lost')
+            sealed = self.sealed()
+            if sealed:
+                self.restore()  # no way out, so fight on with whatever is left
+            elif not self.tend():
                 print(f'  fitness {self.fitness():.0%}: going to heal')
                 if not self.heal():
                     return print('clear stopped on the way to heal')
                 self.tend()
             targets = {}
-            for ids in areas:
+            for ids in [a for a in areas if not sealed or a == self.map_id()]:
                 live = {raw[8]: (x, y) for _, raw, x, y in self.objects() if (raw[10], raw[9]) == ids}
                 for n, spot in self.trainers(ids).items():
                     if tried[ids, n] < 3:
                         targets[ids, *(live.get(n, spot) if ids == self.map_id() else spot)] = ids, n
             for (ids, n), spot in list(self.items_seen.items()):
-                if ids in areas and tried[ids, n] < 2:
+                if ids in areas and tried[ids, n] < 2 and (not sealed or ids == self.map_id()):
                     targets[ids, *spot] = ids, n
             near = {(ids, x + dx, y + dy): (ids, n) for (ids, x, y), (_, n) in targets.items() for _, dx, dy, _ in DIRS.values()}
             goal = lambda ids, x, y, _: (ids, x, y) in near
@@ -1960,6 +2063,8 @@ class Game:
                 if self.menu_slot(key):
                     self.make_lead(self.menu_slot(key), quiet=True)
                 self.grind(level, key)
+                if self.mon(self.menu_slot(key))['level'] < level:
+                    return
 
     def teach(self, item, slot, forget=None):
         """Use a TM or HM from the TM Case."""
@@ -2136,10 +2241,27 @@ class Game:
             for m in map(self.mon, range(len(self.party())))) + f'; money {self.pockets()[0]}')
 
     def grind(self, level, key=None):
+        limit, why = self.grind_limit()
+        if limit is None or level > limit:
+            return print('not allowed:', why if limit is None else f'grind limit L{limit} ({why})')
+        key = key or self.key_of(0)
+        first, began, self.ground = self.mon(self.menu_slot(key)), self.seconds(), 0
+        try:
+            self.grind_on(level, key)
+        finally:
+            now, gym = self.mon(self.menu_slot(key)), self.config['gym']
+            if self.ground:
+                total = self.config.setdefault('ground', {}).setdefault(gym, [0, 0, 0])
+                for i, v in enumerate((now['level'] - first['level'], self.ground, self.seconds() - began)):
+                    total[i] += v
+                self.keep_config()
+                self.note(f"grinding for {gym}: {now['name']} L{first['level']} to L{now['level']}, {self.ground} battles; "
+                          f'total for this gym: {total[0]} levels, {total[1]} battles, {total[2] // 60} min of play time')
+
+    def grind_on(self, level, key):
         at, spent = self.grass(), False
         if self.plan(at) is None:
             return print('no wild Pokemon to reach on this map')
-        key = key or self.key_of(0)
         for _ in range(4000):
             slot = self.menu_slot(key)
             mon = self.party()[slot]
@@ -2155,6 +2277,7 @@ class Game:
             self.last_mon = None
             self.resting = True
             ok = self.pace(at) and self.interrupted()
+            self.ground += self.last_mon is not None
             self.resting = False
             if not ok:
                 return print('grind stopped')
@@ -2266,11 +2389,13 @@ def execute(g, line):
     elif cmd == 'trainers':
         for name in args:
             print(f'  {name}:', g.trainers(g.find_map(name)))
+    elif cmd == 'gym':
+        g.aim(args[0])
     elif cmd == 'train':
         g.train(int(args[0]), [int(a) - 1 for a in args[1:]])
     elif cmd == 'bench':
         g.config['bench'] = args
-        json.dump(g.config, open(os.path.join(OUT, g.session + '.json'), 'w'))
+        g.keep_config()
     elif cmd == 'teach':
         g.teach(args[0].upper(), int(args[1]) - 1, int(args[2]) - 1 if len(args) > 2 else None)
     elif cmd == 'flash':
@@ -2342,6 +2467,8 @@ def main():
     commands = list(args.commands)
     first = commands[0].split()
     if first[0] == 'new':
+        g.config = {'bench': []}
+        g.keep_config()
         commands.pop(0)
     elif first[0] == 'sav':
         name, g.session = g.session, 'main'  # any session may start from the run's saves

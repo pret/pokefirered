@@ -75,20 +75,25 @@ Format per entry:
 - Added: 2026-12-22
 
 ## [BG-6] Gym gatekeeper party limit never triggers at Vermilion and Celadon (and likely Cerulean)
-- Status: Open
+- Status: In progress
 - Severity: Med
 - Repro:
-  1. Get HM01 from the S.S. Anne captain. This is required to reach the Vermilion gym.
+  1. Get HM01 from the S.S. Anne captain (this advances `VAR_MAP_SCENE_VERMILION_CITY`). It is not required to reach the Vermilion gym; see the correction below.
   2. Walk to the Vermilion Gym door with 4 or more Pokémon in the party.
   3. Same for Celadon (limit 4) with 5 or more Pokémon.
 - Expected / Actual: Expected: the gatekeeper stops you and asks you to deposit down to 3 (Vermilion) or 4 (Celadon). Actual: you walk straight in. This was observed at Vermilion in run 2 with 4 Pokémon. After that I kept to the limits voluntarily.
 - Suspected cause:
-  - Verified: the Vermilion trigger (data/maps/VermilionCity/map.json, coord event at 14,26) fires only when `VAR_MAP_SCENE_VERMILION_CITY == 0`. data/maps/SSAnne_CaptainsOffice/scripts.inc:21 sets that var to 1, then SSAnne_Exterior/scripts.inc:26 sets it to 2 and VermilionCity/scripts.inc:14 sets it to 3. You need the Captain's Cut before you can reach the gym, so the trigger can never fire.
+  - Verified: the Vermilion trigger (data/maps/VermilionCity/map.json, coord event at 14,26) fires only when `VAR_MAP_SCENE_VERMILION_CITY == 0`. data/maps/SSAnne_CaptainsOffice/scripts.inc:21 sets that var to 1, then SSAnne_Exterior/scripts.inc:26 sets it to 2 and VermilionCity/scripts.inc:14 sets it to 3. So the trigger works only until the Captain's scene, and never after it.
   - Verified: the Celadon trigger (data/maps/CeladonCity/map.json, coord event at 11,31) also keys on `VAR_MAP_SCENE_VERMILION_CITY == 0`, which looks like a copy-paste. By Celadon the var is 3.
   - Verified in code, not observed in play: the Cerulean trigger (CeruleanCity/map.json, 31,22) keys on `VAR_MAP_SCENE_CERULEAN_CITY_RIVAL == 0`, and CeruleanCity/scripts.inc:56 sets that var to 1 after the rival battle. That battle normally comes before Misty. My parties were at 3 or fewer there, so I couldn't see it happen.
   - Pewter's trigger, on `VAR_MAP_SCENE_PEWTER_CITY`, worked in run 2.
+  - Correction, verified: Cut is not needed to reach Lt. Surge. Commit 662238d4b removed Vermilion's only Cut tree (19,24). On a save from before the S.S. Anne, with no Cut in the party, the player walked to the gym and the gatekeeper worked. Surge before the S.S. Anne is intended (user decision, 2026-12-22).
+  - Verified in code: the Vermilion and Cerulean triggers also never check the leader, so beating Surge before the S.S. Anne, or Misty before the rival, leaves the gatekeeper stopping you after the win.
   - Related: AW-6 (gym challenge rules; League Officials added in face3e4).
-- Proposed fix: give each gatekeeper trigger a var that nothing else writes. Either add one new var per city or a shared `VAR_GYM_GATE_*`, or use the trigger's own var-value pair and check the badge flag inside the script. Re-test all four gates: Pewter 2, Cerulean 3, Vermilion 3, Celadon 4.
+- Proposed fix (recommended, awaiting user decision): set all four triggers to `VAR_TEMP_2 == 0`, as the gym exit blockers do, and start each `*_EventScript_GymEntrance` with `goto_if_set FLAG_DEFEATED_<LEADER>, EventScript_ReleaseEnd`. The per-gym flags already exist (include/constants/flags.h:1236-1239), so no new save data is needed.
+  - Verified with an uncommitted prototype: after beating each leader, all four gatekeepers let the player back in without stopping them. With the flag check left out, to stand in for an unbeaten leader, all four fired on saves with the story vars already advanced; Vermilion refused a party of 4, and the other three allowed parties within the limit.
+  - Not tested: refusal at Pewter, Cerulean and Celadon with the prototype.
+  - Alternative: one new saved var per gym, set when the leader is beaten. It duplicates `FLAG_DEFEATED_*`, uses four save vars, and existing saves with beaten leaders would be stopped again.
 - Added: 2026-12-22
 
 ## [BG-7] Fuchsia Mart sells Safari Balls for ₽0

@@ -75,7 +75,7 @@ Format per entry:
 - Added: 2026-12-22
 
 ## [BG-6] Gym gatekeeper party limit never triggers at Vermilion and Celadon (and likely Cerulean)
-- Status: In progress
+- Status: Needs testing
 - Severity: Med
 - Repro:
   1. Get HM01 from the S.S. Anne captain (this advances `VAR_MAP_SCENE_VERMILION_CITY`). It is not required to reach the Vermilion gym; see the correction below.
@@ -90,10 +90,11 @@ Format per entry:
   - Correction, verified: Cut is not needed to reach Lt. Surge. Commit 662238d4b removed Vermilion's only Cut tree (19,24). On a save from before the S.S. Anne, with no Cut in the party, the player walked to the gym and the gatekeeper worked. Surge before the S.S. Anne is intended (user decision, 2026-12-22).
   - Verified in code: the Vermilion and Cerulean triggers also never check the leader, so beating Surge before the S.S. Anne, or Misty before the rival, leaves the gatekeeper stopping you after the win.
   - Related: AW-6 (gym challenge rules; League Officials added in face3e4).
-- Proposed fix (recommended, awaiting user decision): set all four triggers to `VAR_TEMP_2 == 0`, as the gym exit blockers do, and start each `*_EventScript_GymEntrance` with `goto_if_set FLAG_DEFEATED_<LEADER>, EventScript_ReleaseEnd`. The per-gym flags already exist (include/constants/flags.h:1236-1239), so no new save data is needed.
-  - Verified with an uncommitted prototype: after beating each leader, all four gatekeepers let the player back in without stopping them. With the flag check left out, to stand in for an unbeaten leader, all four fired on saves with the story vars already advanced; Vermilion refused a party of 4, and the other three allowed parties within the limit.
-  - Not tested: refusal at Pewter, Cerulean and Celadon with the prototype.
-  - Alternative: one new saved var per gym, set when the leader is beaten. It duplicates `FLAG_DEFEATED_*`, uses four save vars, and existing saves with beaten leaders would be stopped again.
+- Fix (commit 42d86d0b9, branch `bug/gym-gatekeeper-party-limit`): all four triggers now use `VAR_TEMP_2 == 0`, as the gym exit blockers do, and each `*_EventScript_GymEntrance` starts with `goto_if_set FLAG_DEFEATED_<LEADER>, EventScript_ReleaseEnd`. No new save data.
+  - Related fix (commit f86f2135a): removed the three remaining Cut trees in Celadon Gym. They walled off Erika while the exit blocker kept the player inside, so entering without Cut trapped the player.
+  - Verified in play: after beating each leader, all four gatekeepers let the player back in without stopping them. With the leader unbeaten, Vermilion refused a party of 4 and admitted 3, and Cerulean admitted 3. Erika can be reached without Cut on a fresh entry.
+  - Verified with a temporary build without the flag check, on saves with the story vars already advanced: all four gatekeepers fired.
+  - Left: see refusals in play at Pewter (3+ Pokémon), Cerulean (4+) and Celadon (5+). Close once confirmed in an end-to-end playtest.
 - Added: 2026-12-22
 
 ## [BG-7] Fuchsia Mart sells Safari Balls for ₽0

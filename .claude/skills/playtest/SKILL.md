@@ -24,11 +24,11 @@ built from this repository.
 2. **Start.** Either continue from an in-game save, or power on fresh:
 
    ```bash
-   tools/playtest/playtest.py "sav build/playtest/route1.sav" info "map 8" shot
+   tools/playtest/playtest.py "sav badge1" info "map 8" shot
    tools/playtest/playtest.py new "wait 1500" shot
    ```
 
-   Saves live in `build/playtest/`, which is gitignored, so a new checkout has none.
+   `sav NAME` and `save NAME` use the current run's folder (see Run folder below).
    Make one with `new "intro NAME RIVAL [GIRL]"`, then `save FILE`.
 
 3. **Play.** Each call resumes where the last one stopped:
@@ -52,11 +52,14 @@ built from this repository.
 | Read a sign or object | stand beside it, `face DIR`, `talk` |
 | Get through dialogue | `talk`; it stops at choices and battles |
 | Go to another map | `travel MAP` or `travel MAP X,Y` (names as in `data/maps`) |
-| Battle | `fight` uses the best move to the end; `fight MOVE TURNS` to look between turns |
-| Flee, catch | `run`; `hunt` to find something, weaken it, then `throw` |
+| Battle | `fight` is the autopilot; `fight MOVE TURNS` to choose yourself |
+| Every trainer in an area | `clear MAP ...`, also for dungeons with several floors |
+| Flee, catch | `run`; `catch SPECIES NICKNAME`, or `hunt` and `throw` by hand |
+| Teach a TM or HM | `teach TM39 N SLOT`; `flash`; `travel` uses Cut and Flash itself |
+| PC, sign, switch | `check X,Y`; `trashcans` for Vermilion Gym |
 | Heal at a Pokemon Center | `heal` |
-| Train | stand on a map with wild Pokemon, `grind LEVEL` (heals itself) |
-| New move offered | `learn SLOT` forgets that move; `fight` declines |
+| Train | `clear` first; only then `train LEVEL` where wild Pokemon live |
+| Keep someone out of the lead | `bench NAME` (HM users, catches you will not raise) |
 | New game | `new "intro NAME RIVAL [GIRL]"` ends in the bedroom |
 | Name something | `type NAME` on the naming screen; `nickname NAME` after a catch |
 | Shop | in a Mart: `shop` lists the stock, `buy POTION*4 ANTIDOTE` |
@@ -64,7 +67,7 @@ built from this repository.
 | Party order | `lead N` in the field, `switch N` in battle |
 | Save in-game | `save [FILE]`, which also exports a .sav |
 | Start menu screens | `menu card` (or pokedex, pokemon, bag, option), then `shot` |
-| Selling, TMs, held items, PC | `press` and `shot` |
+| Selling, held items, PC boxes | `press` and `shot` |
 | Try several branches | `mark NAME`, later `back NAME` |
 | Experiment without losing the main game | `-s OTHER "back NAME" ...` |
 | Inspect a variable | `read SYMBOL BYTES` (static symbols work too) |
@@ -117,16 +120,23 @@ built from this repository.
 - "Still busy" usually means a long cutscene: run `talk` again, or `shot`.
 
 **Battles**
-- `fight` stops for a new move and when HP falls below 30%; repeat it to carry on.
-  It declines the offer to switch, and sends out the highest-level healthy Pokemon
-  after a faint.
+- The autopilot (`fight`, `travel`, `clear`, `catch`, `train`) switches to a clearly better
+  matchup, drinks up to four Potions against trainers, flees hopeless wild battles and
+  picks which move a new one replaces. It judges by types, its own stats and the foe's
+  level and HP bar, never by hidden stats. Decisions land in LOG.md; overrule with `teach`.
+- Between battles it cures poison and paralysis from the bag, and puts the lowest-level fit
+  Pokemon in the lead, so the team shares experience.
+- `clear` finds trainers from the map data, and walks back to heal when the party is worn out.
+  Trainers whose script does more than battle (Mt. Moon's fossil collector, gym leaders,
+  rivals) are not listed: use `talkto`, then `fight`.
 - Pressing B during an evolution cancels it. The battle commands press A there.
 - The first rival battle and the old man use their own battle controllers. `fight`
   matches any function ending in `HandleInputChooseMove`; keep that suffix when
   adding a controller.
 - The best move is the strongest by power, type, accuracy and PP. It never picks
-  status moves. Double battles are coded for but untested.
-- If it gives up as "stuck", continue with `press` and `shot`.
+  status moves. In double battles it does not switch.
+- If it gives up as "stuck", continue with `press` and `shot`. If a command hangs,
+  `kill -USR1 PID` prints where it is; the session is only saved when a command ends.
 
 **Struct changes**
 - The tool looks symbols up in `pokefirered.elf`, so moved variables are fine, but
@@ -154,18 +164,36 @@ Work in short batches, with a `shot` at each choice:
 6. `travel ViridianCity_Mart`, `talk` for the parcel, `travel PalletTown_ProfessorOaksLab`,
    `talkto 4` for the Pokedex and five balls.
 
+## Run folder
+
+`record NAME` (say, `2026-12-21-vanilla`) selects `playtests/NAME/` in the repository root.
+It is gitignored, and `PLAYTEST_RUNS` or the `RUNS` constant moves it. It holds:
+
+- `saves/`: a .sav for every `save NAME` and `milestone NAME`; load one with `sav NAME`
+- `screenshots/`: numbered, from `snap NAME`, `party NAME` and `milestone NAME`
+- `LOG.md`: trainer battles, faints, moves and milestones, written automatically with the
+  play time; add your own lines with `log TEXT`
+- `battles.csv`: one row per battle (foes, turns, Potions, faints, levels before and after),
+  for comparing builds
+- `calls.tsv`: each tool call with its duration
+
+`build/playtest/` holds only emulator states and scratch files. Sessions other than `main`
+write there too, so experiments never reach the run folder.
+
 ## Long playthroughs
 
 Play as a sensible person would, so that the result says something about the game:
 
-- Scripts do the legwork; you decide the team, moves, when to train, and what to buy.
-- Do not use `back` to undo a loss or a failed catch. Keep it for tool failures and
-  say when you used it. Do not read hidden data (enemy party, IVs, hidden items).
-- Train to roughly the next gym's level, not far beyond it.
-- `save build/playtest/NAME.sav` at each milestone.
-- Chain several commands per call, and print little: `shot` only for menus, puzzles
-  and visual checks. Text from `talk` is usually enough.
-- Keep a short log in `build/playtest/LOG.md` (progress, team, problems found), so
-  the run survives a context summary or a new session.
-- Separate game problems from tool problems. Fix a tool problem in `playtest.py` once,
-  instead of working around it repeatedly.
+- You decide the team, purchases, TMs and route; the scripts do the rest.
+- Beat every trainer on each route and in each dungeon and gym (`clear`), and grind only if
+  that leaves the team clearly short of the next gym. Otherwise the run says nothing
+  about the game's balance. Log any grinding with the reason.
+- Before each gym leader: `clear` the gym, `heal`, `milestone before-LEADER`. After winning:
+  `snap LEADER-win`, `milestone badgeN`. Those include the party and Trainer Card screenshots.
+  Add milestones at new towns and before long dungeons.
+- Do not use `back` or an older save to undo a loss or a failed catch. Keep them for tool
+  failures and say when you used them. Do not read hidden data (enemy party, IVs, hidden items).
+- Chain several commands per call and filter the output; allow calls up to 5 minutes, since a
+  dungeon can take 3. Use `shot` only for menus, puzzles and visual checks.
+- Separate game problems from tool problems, with the trigger and steps to reproduce. Fix a
+  tool problem in `playtest.py` once, instead of working around it repeatedly.

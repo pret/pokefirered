@@ -17,14 +17,30 @@ on from the same frame. Quote commands that take an argument ("goto 6,8").
   goto X,Y            path-find to a tile on this map (takes warps)
   talk [N]            press A until the player regains control, a choice
                       appears or a battle starts (max N presses)
-  fight [MOVE [N]]    use move 1-4 for N turns (default: best move until it
-                      ends, stopping at low HP or a new move)
+  fight [MOVE [N]]    use move 1-4 for N turns. Without arguments the autopilot
+                      plays to the end: best move, switches, Potions, new moves
   run                 flee from a wild battle
   travel MAP [X,Y]    walk to another map, battling on the way; stops for decisions
   heal                walk to the nearest Pokemon Center and heal
   hunt                walk in the grass here until a wild Pokemon appears
+  check X,Y           walk up to a sign, PC or other fixture and press A
+  catch SPECIES [NICKNAME [GRASS_LEVEL]]
+                      hunt here for a species, weaken it and throw balls
   learn SLOT          accept a new move, forgetting move 1-4 (`fight` declines it)
   throw               throw a ball at a wild Pokemon
+  clear MAP ...       fight every trainer on these maps and pick up items in view,
+                      healing as needed
+  trainers MAP ...    list trainers not beaten yet
+  train LEVEL [N ...] grind party members (default all) up to LEVEL, here
+  bench NAME ...      keep these out of the lead (no names: nobody)
+  teach TM39 N [SLOT] teach a TM or HM to member N, forgetting move 1-4
+  flash               light up a dark cave with a Pokemon that knows Flash
+  trashcans           solve Vermilion Gym's switches from the text on screen
+  record NAME         start a run folder, playtests/NAME, for the outputs below
+  snap NAME           screenshot into the run folder
+  party NAME          screenshot of the party screen into the run folder
+  milestone NAME      party and Trainer Card screenshots, in-game save and .sav
+  log TEXT            add a line to the run's LOG.md
   grind LEVEL         battle wild Pokemon here until the lead reaches LEVEL
   intro NAME RIVAL [GIRL]
                       after `new`: play Oak's introduction up to the bedroom
@@ -48,11 +64,13 @@ on from the same frame. Quote commands that take an argument ("goto 6,8").
   shot [FILE]         screenshot (default build/playtest/SESSION.png)
   read SYMBOL [N]     hex dump N bytes at a symbol or address
 """
-import argparse, collections, contextlib, ctypes, hashlib, io, json, os, re, struct, subprocess, sys, zlib
+import faulthandler; faulthandler.register(10)  # kill -USR1 shows where it is stuck
+import argparse, collections, contextlib, ctypes, hashlib, io, json, os, re, struct, subprocess, sys, time, zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(ROOT, 'build', 'playtest')
+OUT = os.path.join(ROOT, 'build', 'playtest')  # emulator states and scratch files
+RUNS = os.environ.get('PLAYTEST_RUNS') or os.path.join(ROOT, 'playtests')  # what a person wants to look at
 ROM = os.path.join(ROOT, 'pokefirered.gba')
 ELF = os.path.join(ROOT, 'pokefirered.elf')
 SNAP = '/snap/mgba/current/usr'
@@ -73,6 +91,11 @@ COUNTER = 0x80
 AVOID_EFFECTS = {7, 8, 26, 38, 89, 92, 144, 158, 161, 170}
 SLOW_EFFECTS = {39, 75, 80, 145, 151, 155}
 LOW_HP = 0.3
+HMS = {15, 19, 57, 70, 148, 127, 249, 291}  # cannot be forgotten
+CUT = 15
+FLASH_ACTION = 18  # its entry in the party menu's list of actions
+SUBSTRUCTS = 'GAEM GAME GEAM GEMA GMAE GMEA AGEM AGME AEGM AEMG AMGE AMEG EGAM EGMA EAGM EAMG EMGA EMAG MGAE MGEA MAGE MAEG MEGA MEAG'.split()
+POTIONS = {'POTION': 20, 'SUPER POTION': 50, 'FRESH WATER': 50, 'SODA POP': 60, 'LEMONADE': 80, 'HYPER POTION': 200}
 OPPOSITE = {'U': 'D', 'D': 'U', 'L': 'R', 'R': 'L'}
 
 
@@ -145,7 +168,12 @@ class Game:
             m = re.match(r'#define OBJ_EVENT_GFX_(\w+)\s+(\d+)', line)
             if m:
                 self.gfx.setdefault(int(m[2]), m[1])
-        self.last_mon, self.spotted = None, set()
+        self.last_mon, self.spotted, self.items_seen = None, set(), {}
+        self.resting = False  # `grind` and `heal` choose the lead themselves
+        self.useless = set()  # (move, foe) pairs seen to have no effect
+        self.config = {'bench': []}
+        with contextlib.suppress(OSError, ValueError):
+            self.config = json.load(open(os.path.join(OUT, session + '.json')))
         self.power_on()
 
     # --- emulator ---
@@ -413,6 +441,13 @@ class Game:
         self.run(16)
         return self.player()[2] == d
 
+    def check(self, spot):
+        home = self.map_id()
+        beside = {(spot[0] - dx, spot[1] - dy): d for d, (_, dx, dy, _) in DIRS.items()}
+        if self.follow(lambda ids, x, y, _: ids == home and (x, y) in beside, f'{spot}'):
+            self.face(beside[self.player()[:2]])
+            self.talk(200)
+
     def approach(self, local_id):
         """Walk close enough to one of this map's objects for the game to load it."""
         home, save = self.map_id(), self.get('I', 'gSaveBlock1Ptr')
@@ -512,11 +547,71 @@ class Game:
         hp, level, _, top = struct.unpack_from('<HBBH', raw, 0x28)
         return dict(name=self.text(raw[0x30:0x3B]), hp=hp, top=top, level=level, pp=raw[0x24:0x28],
                     moves=struct.unpack_from('<4H', raw, 0xC), types=set(raw[0x21:0x23]),
-                    attack=struct.unpack_from('<H', raw, 2)[0], special=struct.unpack_from('<H', raw, 8)[0])
+                    attack=struct.unpack_from('<H', raw, 2)[0], special=struct.unpack_from('<H', raw, 8)[0],
+                    defense=struct.unpack_from('<H', raw, 4)[0], spdef=struct.unpack_from('<H', raw, 10)[0])
+
+    def versus(self, kind, types):
+        """Type effectiveness, as on any type chart."""
+        if not hasattr(self, 'chart'):
+            raw = self.mem('gTypeEffectiveness', 336)
+            self.chart = [raw[i:i + 3] for i in range(0, 336, 3)]
+        out = 1
+        for a, d, times in self.chart:
+            if a == 0xFF:
+                break
+            if a == kind and d in types:
+                out *= times / 10
+        return out
+
+    def mon(self, i):
+        """A party member in the same form as battler(): what its summary screen shows."""
+        raw = self.mem('gPlayerParty', 100, i * 100)
+        pid, owner = struct.unpack_from('<II', raw)
+        data = struct.pack('<12I', *(w ^ pid ^ owner for w in struct.unpack_from('<12I', raw, 32)))
+        at = {k: 12 * n for n, k in enumerate(SUBSTRUCTS[pid % 24])}
+        species, held = struct.unpack_from('<HH', data, at['G'])
+        level, _, hp, top, attack, defense, _, special, spdef = struct.unpack_from('<BBHHHHHHH', raw, 84)
+        return dict(key=raw[:8], name=self.text(raw[8:18]), species=species, held=held, level=level, hp=hp, top=top,
+                    moves=struct.unpack_from('<4H', data, at['A']), pp=data[at['A'] + 8:at['A'] + 12],
+                    types=set(self.mem('gSpeciesInfo', 2, species * 28 + 6)), status=self.status(raw),
+                    attack=attack, defense=defense, special=special, spdef=spdef)
+
+    def move_name(self, move):
+        return self.text(self.mem('gMoveNames', 13, move * 13))
+
+    def odds(self, me, foe, share=1.0):
+        """How many of our turns the foe needs to beat us, over how many we need to beat it.
+
+        The foe is taken as an average Pokemon of its level: its real stats are hidden.
+        """
+        stat, health = 1.45 * foe['level'] + 5, 2.35 * foe['level'] + 10
+        base = 2 * me['level'] / 5 + 2
+        slot = self.best_move(me, foe)
+        if slot is None:
+            return 0, 99
+        effect, power, kind, accuracy = self.mem('gBattleMoves', 4, me['moves'][slot] * 12)
+        ours = (40 if power == 1 else power) * {29: 3, 44: 2}.get(effect, 1) * (0.5 if effect in SLOW_EFFECTS else 1)
+        ours = (base * ours * (me['attack'] if kind < 9 else me['special']) / stat / 50 + 2) \
+            * (1.5 if kind in me['types'] else 1) * self.versus(kind, foe['types']) * (accuracy or 100) / 100
+        theirs = max((((2 * foe['level'] / 5 + 2) * min(25 + foe['level'], 60) * stat
+                       / (me['defense'] if kind < 9 else me['spdef']) / 50 + 2) * 1.5 * self.versus(kind, me['types'])
+                      for kind in foe['types']), default=1)
+        theirs = max(theirs, (2 * foe['level'] / 5 + 2) * 40 * stat / me['defense'] / 50 + 2)
+        kill = max(1, -(-health * share // max(ours, 0.1)))
+        return me['hp'] / theirs / kill, kill
+
+    def bench_options(self, foe, share, active):
+        """Healthy party members other than the active ones, best matchup first."""
+        mons = [self.mon(i) for i in range(len(self.party()))]
+        fit = [m for m in mons if m['hp'] and m['key'] not in active]
+        rated = []
+        for m in fit:
+            rate, kill = self.odds(m, foe, share)
+            rated.append((rate * (kill * 1.0) / (kill + 1), m))  # coming in costs a turn
+        return sorted(rated, key=lambda v: -v[0])
 
     def best_move(self, me, foe):
         """Strongest usable attack, judged only by what the player can see."""
-        chart = self.mem('gTypeEffectiveness', 336)
         best = (0, None)
         for slot, move in enumerate(me['moves']):
             if not move or not me['pp'][slot]:
@@ -524,14 +619,12 @@ class Game:
             effect, power, kind, accuracy = self.mem('gBattleMoves', 4, move * 12)
             if not power or effect in AVOID_EFFECTS:
                 continue
-            score = (40 if power == 1 else power) * (accuracy or 100)
+            if (move, foe['name']) in self.useless:
+                continue
+            score = (40 if power == 1 else power) * (accuracy or 100) * {29: 3, 44: 2}.get(effect, 1)
             score *= (me['attack'] if kind < 9 else me['special']) * (1.5 if kind in me['types'] else 1)
             score *= 0.5 if effect in SLOW_EFFECTS else 1
-            for i in range(0, 336, 3):
-                if chart[i] == 0xFF:
-                    break
-                if chart[i] == kind and chart[i + 1] in foe['types']:
-                    score *= chart[i + 2] / 10
+            score *= self.versus(kind, foe['types'])
             best = max(best, (score, slot), key=lambda v: v[0])
         return best[1]
 
@@ -554,14 +647,15 @@ class Game:
     def callback(self, name):
         return self.get('I', 'gMain', 4) & ~1 == self.sym[name]
 
-    def send_next(self):
-        """In the forced party menu, send out the highest-level healthy Pokemon."""
+    def send_next(self, foe=None):
+        """In the forced party menu, send out the healthy Pokemon with the best odds."""
         self.run(30)
         mons = self.party()
-        fit = [i for i, m in enumerate(mons) if m['hp'] and i]
+        in_play = 2 if self.get('I', 'gBattleTypeFlags') & 1 else 1
+        fit = [i for i, m in enumerate(mons) if m['hp'] and i >= in_play]
         if not fit:
             return False
-        want = max(fit, key=lambda i: mons[i]['level'])
+        want = max(fit, key=lambda i: self.odds(self.mon(i), foe)[0] if foe else mons[i]['level'])
         for _ in range(8):
             if self.get('b', 'gPartyMenu', 9) == want:
                 break
@@ -584,8 +678,10 @@ class Game:
 
     def dismiss(self):
         """Clear text after a battle. False if something needs a decision."""
-        seen = self.text(self.mem('gStringVar4', 1000))
-        for _ in range(150):
+        seen, handled = self.text(self.mem('gStringVar4', 1000)), None
+        for _ in range(250):
+            if self.in_battle():
+                return True  # the next trainer was already waiting
             evolving = self.callback('CB2_EvolutionSceneUpdate')
             text = self.text(self.mem('gStringVar4', 1000))
             if self.in_overworld() and self.locked() and text != seen:
@@ -595,16 +691,85 @@ class Game:
                 self.run(8)
                 if self.free():
                     return True
-            if self.choosing() or (evolving and self.learning()):
+            if evolving and self.learning():
+                asked = self.text(self.mem('gStringVar4', 60)) + self.text(self.mem('gDisplayedStringBattle', 60))
+                if asked != handled:
+                    handled = asked
+                    if not self.answer_learning():
+                        return False
+            if self.choosing():
                 return False
-            self.tap('A' if evolving else 'B')  # B would cancel an evolution
+            self.tap('A' if evolving and not self.learning() else 'B')  # B would cancel an evolution
             self.run(20)
         return False
 
-    def fight(self, slot=None, turns=-1, quiet=False, low='stop'):
+    def decide(self, me, foe, wild, state):
+        """What the autopilot does this turn: attack, run, switch or drink a Potion."""
+        share = foe['hp'] / max(foe['top'], 1)  # the bar on screen
+        rate, kill = self.odds(me, foe, share)
+        low = me['hp'] <= me['top'] * LOW_HP
+        active = [self.key_of(self.get('H', 'gBattlerPartyIndexes'))]
+        options = self.bench_options(foe, share, active)
+        best, other = options[0] if options else (0, None)
+        if kill == 1 and rate >= 1 or kill == 1 and not other:
+            return 'attack', None
+        if state.get('trapped'):
+            other = None
+        if state['switches'] < 1 and other and other['hp'] > other['top'] * 0.4 and best > 1.5 * rate and (rate < 1.2 or low):
+            return 'switch', other
+        if wild:
+            return ('run', None) if low or rate < 0.5 else ('attack', None)
+        if low and state['potions'] < 4:
+            gap, stock = me['top'] - me['hp'], dict(self.pockets()[1]['items'])
+            have = sorted((v, n) for n, v in POTIONS.items() if n in stock)
+            pick = next(((v, n) for v, n in have if v >= gap), have[-1] if have else None)
+            if pick:
+                healed = dict(me, hp=min(me['top'], me['hp'] + pick[0]))
+                if self.odds(healed, foe, share)[0] > max(rate * 1.5, 0.7):
+                    return 'potion', pick[1]
+        if low and state['switches'] < 2 and other and other['hp'] > other['top'] * 0.4 and best > rate:
+            return 'switch', other
+        return 'attack', None
+
+    def keep_value(self, mon, move):
+        """Rough worth of a move for the autopilot's choice of four."""
+        effect, power, kind, accuracy = self.mem('gBattleMoves', 4, move * 12)
+        if not power or effect in AVOID_EFFECTS:
+            return 45 if effect == 1 else 22 if effect in (84, 66, 67) else 10  # sleep; seed, poison, paralysis
+        value = (40 if power == 1 else power) * {29: 3, 44: 2}.get(effect, 1) * (accuracy or 100) / 100
+        value *= 0.5 if effect in SLOW_EFFECTS else 1
+        return value * (1.5 if kind in mon['types'] else 1) * (mon['attack'] if kind < 9 else mon['special']) / max(mon['attack'], mon['special'])
+
+    def forget_for(self, mon, new):
+        """Slot to give up for a new move, or None to decline it."""
+        moves, kinds = [m for m in mon['moves'] if m] + [new], {}
+        value = {m: self.keep_value(mon, m) for m in moves}
+        for m in sorted(moves, key=lambda m: -value[m]):  # a second attack of one type adds little
+            power, kind = self.mem('gBattleMoves', 2, m * 12 + 1)
+            if power and kind in kinds:
+                value[m] *= 0.3
+            elif power:
+                kinds[kind] = m
+        worst = min((m for m in moves if m not in HMS or m == new), key=lambda m: value[m])
+        return None if worst == new else moves.index(worst)
+
+    def answer_learning(self):
+        """Decide on a move offered in battle or by an evolution. False if we could not."""
+        text = next((t for t in (self.text(self.mem(b, 300)).replace('\n', ' ') for b in ('gDisplayedStringBattle', 'gStringVar4'))
+                     if 'trying to learn' in t), '')
+        mon = next((m for m in (self.mon(i) for i in range(len(self.party()))) if text.startswith(m['name'] + ' is')), None)
+        if not mon:
+            return False
+        new = self.get('H', 'gMoveToLearn')
+        slot = self.forget_for(mon, new)
+        self.note(f"{mon['name']} L{mon['level']}: " + (f'declined {self.move_name(new)}' if slot is None
+                  else f"{self.move_name(new)} replaces {self.move_name(mon['moves'][slot])}"))
+        return slot is None or self.pick_forgotten(slot)
+
+    def fight(self, slot=None, turns=-1, quiet=False, low='auto'):
         """Play a battle; slot None picks the best move. Returns how it ended.
 
-        low says what to do when our HP drops low: 'stop' to ask, or 'run' (wild only).
+        low 'auto' is the autopilot; 'stop' asks when HP is low or a move is offered.
         Text is dismissed with B, which also declines to switch.
         """
         if not self.await_battle():
@@ -618,16 +783,25 @@ class Game:
         if not self.asks(seen):
             seen = None  # otherwise the prompt was just answered; do not stop on it again
         healthy, idle, foe, me = {}, 0, None, None
+        auto = low == 'auto' and slot is None and turns < 0
+        if auto and not (seen and 'nickname' in seen):
+            seen = None
+        wild, state = not flags & 8, dict(switches=0, potions=0, against=None)
+        record = dict(who='wild' if wild else 'a trainer', foes=[], turns=0, potions=0, start=[(m['name'], m['level'], m['hp']) for m in self.party()])
+        answered = None
 
         def stop(why):
             print('  your decision:', why)
             return 'stopped'
 
-        while idle < 150:  # give up when the text stops changing
+        rounds = 0
+        while idle < 150 and rounds < 500:  # give up when the text stops changing, or keeps cycling
             idle += 1
+            rounds += 1
             if not self.in_battle():
                 outcome = self.get('B', 'gBattleOutcome')
                 result = {1: 'won', 2: 'lost', 3: 'drew', 4: 'ran', 7: 'caught'}.get(outcome, str(outcome))
+                self.report_battle(result, record)
                 done = self.dismiss()
                 left = self.lead()
                 versus = f" against {foe['name']} L{foe['level']}" if foe else ''
@@ -640,6 +814,27 @@ class Game:
                 idle = 0
                 if not quiet and ' ' in text and not text.startswith(('TYPE/', 'What will')):  # skip menu labels
                     print('  |', text.replace('\n', ' / '))
+                if ' used' in text.replace('\n', ' ') or 'sent out' in text.replace('\n', ' '):
+                    state.update(tried=None, refused=set())
+                if 'would like' in text:
+                    record['who'] = text.split('would like')[0].replace('\n', ' ').strip()
+                if "doesn’t affect" in text and foe and me and 'pick' in state:
+                    self.useless.add((me['moves'][state['pick']], foe['name']))
+                if auto and 'trying to learn' in text.replace('\n', ' '):
+                    if text != answered:
+                        answered = text
+                        if not self.answer_learning():
+                            return stop(text.replace('\n', ' '))
+                    continue
+                if auto and not flags & 1 and 'about to use' in text:
+                    coming = self.foe_from(text, foe)
+                    mine = self.mon(self.get('H', 'gBattlerPartyIndexes'))
+                    better = self.bench_options(coming, 1, [mine['key']]) if coming else []
+                    if better and mine['hp'] and better[0][0] > 1.5 * self.odds(mine, coming)[0] and self.odds(mine, coming)[0] < 1.5:
+                        foe = coming
+                        self.tap('A')
+                        self.until(lambda: self.callback('CB2_UpdatePartyMenu') and not self.fading(), 300)
+                        continue
                 if self.asks(text):
                     return stop(text.replace('\n', ' '))
             if self.callback('CB2_EvolutionSceneUpdate'):
@@ -647,7 +842,7 @@ class Game:
                 self.run(20)
                 continue
             if self.callback('CB2_UpdatePartyMenu') and not self.fading():
-                if not self.send_next():
+                if not self.send_next(foe):
                     return stop('party menu')
                 continue
             if text.startswith(('Use next', 'Stop learning')):  # B would mean no
@@ -661,9 +856,35 @@ class Game:
                         self.info()
                         return 'turns'
                     me = self.battler(i)
+                    foe = next((f for f in map(self.battler, (1, 3)[:len(ours)]) if f['hp']), self.battler(1))
+                    label = f"{foe['name']} L{foe['level']}"
+                    if label != state['against'] or not record['foes']:
+                        state.update(switches=0, against=label)
+                        record['foes'].append(label)
+                    record['turns'] += 1
+                    rounds = rounds if record['turns'] > 80 else 0
+                    choice = 'attack'
+                    if 'prevents' in text or 'can’t escape' in text.replace('\n', ' ').lower():
+                        state['trapped'] = True
+                    if auto and len(ours) == 1 and not (state.get('trapped') and wild):
+                        choice, detail = self.decide(me, foe, wild, state)
+                    if choice == 'switch':
+                        state['switches'] += 1
+                        if not quiet:
+                            print(f"  > switching to {detail['name']}")
+                        if self.do_switch(detail['key']) is False:
+                            state['trapped'] = True
+                        break
+                    if choice == 'potion':
+                        state['potions'] += 1
+                        record['potions'] += 1
+                        if not quiet:
+                            print(f'  > using {detail}')
+                        self.do_item(detail, self.key_of(self.get('H', 'gBattlerPartyIndexes')))
+                        break
                     is_low = me['hp'] <= me['top'] * LOW_HP
-                    flee = slot == 'run' or (is_low and low == 'run' and not flags & 8)
-                    if is_low and healthy.get(i) and not flee:
+                    flee = slot == 'run' or choice == 'run'
+                    if low == 'stop' and is_low and healthy.get(i) and not flee:
                         return stop(f"{me['name']} HP is low ({me['hp']}/{me['top']}); `fight` again to carry on")
                     healthy[i] = not is_low
                     if self.cursor_to('gActionSelectionCursor', 3 if flee else 0, i):
@@ -672,15 +893,22 @@ class Game:
                 elif func in move_menus:
                     me = self.battler(i)
                     foe = next((f for f in map(self.battler, (1, 3)[:len(ours)]) if f['hp']), self.battler(1))
-                    pick = self.best_move(me, foe) if slot is None else slot
+                    if state.get('tried') is not None:  # still asked: that one is disabled or blocked
+                        state.setdefault('refused', set()).add(state['tried'])
+                    left = dict(me, pp=[0 if n in state.get('refused', ()) else v for n, v in enumerate(me['pp'])])
+                    pick = self.best_move(left, foe) if slot is None else slot
+                    if pick is None and auto:  # nothing useful: a status move, or Struggle
+                        pick = next((n for n in range(4) if me['moves'][n] and left['pp'][n]), 0)
                     if pick is None:
                         self.tap('B')
                         return stop(f"no useful attack against {foe['name']}")
-                    if not me['pp'][pick]:
+                    if not me['pp'][pick] and not auto:
                         self.tap('B')
                         return stop('that move has no PP left')
                     if self.cursor_to('gMoveSelectionCursor', pick, i):
                         self.tap('A')
+                        state['pick'] = state['tried'] = pick
+                        self.run(20)
                         turns -= 1
                 elif func in self.copies['HandleInputChooseTarget']:
                     self.tap('A')
@@ -724,14 +952,18 @@ class Game:
             hidden = flag and flags[flag // 8] >> flag % 8 & 1
             stands = raw[9] <= 1 or 7 <= raw[9] <= 0x18
             if raw[2] != 0xFF and raw[0] not in loaded and not hidden and stands:
-                blocked.add((x, y))
-        blocked.update(loaded.values())
+                if self.gfx.get(raw[1]) != 'CUT_TREE' or not self.can_cut():
+                    blocked.add((x, y))
+        trees = {raw[8] for _, raw, _, _ in self.objects() if self.gfx.get(raw[5]) == 'CUT_TREE'} if self.can_cut() else ()
+        blocked.update(spot for i, spot in loaded.items() if i not in trees)
         return dict(w=w, h=h, rows=rows, attrs=attrs, links=joined, blocked=blocked,
                     warps={(x, y): (group, num, warp) for x, y, _, warp, num, group in warps}, warp_list=warps)
 
     def plan(self, goal, avoid=()):
         """Shortest route from here, over any number of maps, to a tile where goal(ids, x, y, tile)."""
         world = {}
+
+        closed = () if any(n == 'TEA' for n, _ in self.pockets()[1]['key']) else ('SaffronCity',)
 
         def area(ids):
             if ids not in world:
@@ -803,6 +1035,8 @@ class Game:
                     if there[2] == 0x69 and d != 'U':
                         continue
                     new = exit_of(n, (nx, ny))
+                    if new and self.map_name(new[0]) in closed and self.map_name(self.map_id()) not in closed:
+                        continue  # the gate guards are thirsty
                     if new and new not in came and (at, nx, ny) not in avoid:
                         came[new] = (node, d, new)
                         queue.append(new)
@@ -828,13 +1062,10 @@ class Game:
                 break
             self.run(4)
         self.fought = False  # as opposed to a script that only talked
-        for _ in range(4):
+        for _ in range(8):
             if self.in_battle():
                 self.run(60)
-                wild = not self.get('I', 'gBattleTypeFlags') & 8
-                mon = self.lead()
-                weak = wild and mon and mon['hp'] <= mon['top'] * LOW_HP
-                result = self.fight('run' if weak else None, quiet=True, low='run')
+                result = self.fight(quiet=True)
                 if result not in ('won', 'ran', 'caught'):
                     return False
                 self.fought = True
@@ -855,17 +1086,18 @@ class Game:
         for _, raw, x, y in self.objects():
             key = self.map_id(), raw[8]
             if self.gfx.get(raw[5]) == 'ITEM_BALL' and not raw[2] & 1 and (raw[10], raw[9]) == key[0] \
-                    and abs(x - px) <= 7 and abs(y - py) <= 5 and key not in self.spotted:
+                    and self.map_name(key[0]) != 'PalletTown_ProfessorOaksLab' and abs(x - px) <= 7 and abs(y - py) <= 5 and key not in self.spotted:
                 self.spotted.add(key)
+                self.items_seen[key] = x, y
                 print(f'  in view: item ball, object {raw[8]} at {x},{y}')
 
-    def follow(self, goal, what, careful=False, alert=False):
+    def follow(self, goal, what, careful=False):
         """Walk to a goal across maps, fighting on the way. True on arrival."""
         avoid, stuck, blocked_at, scripts = set(), 0, None, set()
+        if self.free() and not self.resting and self.config['bench'] and self.party()[0]['name'] in self.config['bench']:
+            self.tend()
         path = self.plan(goal)
-        first = self.party()[:1]
-        alert, poisoned = alert or careful, {m['name'] for m in self.party() if m['status'] == 'poisoned'}
-        careful = careful and first and first[0]['hp'] > first[0]['top'] * LOW_HP
+        careful = careful and self.fitness() >= 0.35
         for _ in range(5000):
             if path is None:
                 print(f'no walkable route to {what} from {self.map_name(self.map_id())} {self.player()[:2]}',
@@ -874,6 +1106,8 @@ class Game:
             if not path:
                 return True
             d, after = path.pop(0)
+            if self.cut_ahead(d) and not self.cut(d):
+                return False
             why = self.step(d)
             self.spot_items()
             if why == 'blocked':
@@ -885,6 +1119,8 @@ class Game:
                     stuck = 0
             elif why and why.startswith('entered'):
                 print(' ', why)
+                if self.get('B', 'gMapHeader', 0x15) == 1 and not self.flag(0x806) and any(148 in self.mon(i)['moves'] for i in range(len(self.party()))):
+                    self.flash()
             elif why and (not self.interrupted() or not self.fought and (self.map_id(), *self.player()[:2]) in scripts):
                 # The same script twice in one place means that it is turning us back.
                 print(f'stopped in {self.map_name(self.map_id())} at {self.player()[:2]}')
@@ -893,14 +1129,8 @@ class Game:
                 stuck = 0
                 if why and not self.fought:
                     scripts.add((self.map_id(), *self.player()[:2]))
-                first = self.party()[:1]
-                sick = {m['name'] for m in self.party() if m['hp'] and m['status'] == 'poisoned'}
-                if sick - poisoned and alert:
-                    print(f"  your decision: {', '.join(sick)} is poisoned and loses HP while walking; `use ANTIDOTE N`, `heal`, or `travel` again")
-                    print(f'stopped in {self.map_name(self.map_id())} at {self.player()[:2]}')
-                    return False
-                if why and careful and first[0]['hp'] <= first[0]['top'] * LOW_HP:
-                    print(f"  your decision: {first[0]['name']} HP is low ({first[0]['hp']}/{first[0]['top']}); `heal`, or `travel` again to press on")
+                if why and self.free() and not self.resting and not self.tend(urgent=not careful) and careful:
+                    print(f"  your decision: the party is worn out; `heal`, or `travel` again to press on")
                     print(f'stopped in {self.map_name(self.map_id())} at {self.player()[:2]}')
                     return False
             if (self.map_id(), *self.player()[:2]) != after[:3] or why:
@@ -923,9 +1153,9 @@ class Game:
             print('arrived:', self.map_name(ids), self.player()[:2])
             return True
 
-    def heal(self, alert=False):
+    def heal(self):
         centers = {(g, i) for g, group in enumerate(self.maps) for i, n in enumerate(group) if n.endswith('PokemonCenter_1F')}
-        if not self.follow(lambda at, *_: at in centers, 'a Pokemon Center', alert=alert):
+        if not self.follow(lambda at, *_: at in centers, 'a Pokemon Center'):
             return False
         nurse = next(((x, y) for _, raw, x, y in self.objects() if self.gfx.get(raw[5]) == 'NURSE'), None)
         if not nurse:
@@ -1021,7 +1251,7 @@ class Game:
         self.run(30)
         self.tap('A')
         self.run(120)
-        self.fight(turns=0)
+        return self.fight(turns=0)
 
     def key_of(self, slot):
         return self.mem('gPlayerParty', 8, slot * 100)  # personality and trainer ID
@@ -1030,10 +1260,56 @@ class Game:
         """Where a Pokemon is now: the battle party menu shows them in battle order."""
         return next(i for i in range(6) if self.key_of(i) == key)
 
+    def foe_from(self, text, last):
+        """The next opponent from "X is about to use Y": its types are known, its level assumed."""
+        m = re.search(r'about to use (.+?)\.', text.replace('\n', ' '))
+        if m and last:
+            for species in range(1, 412):
+                if self.text(self.mem('gSpeciesNames', 11, species * 11)) == m[1]:
+                    return dict(name=m[1], level=last['level'], types=set(self.mem('gSpeciesInfo', 2, species * 28 + 6)))
+
+    def folder(self, *parts):
+        """A path in the current run's folder, or in the scratch folder if no run was started."""
+        with contextlib.suppress(OSError):
+            path = os.path.join(RUNS, open(os.path.join(OUT, 'run')).read().strip(), *parts)
+            if self.session == 'main':
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                return path
+        return os.path.join(OUT, self.session + '-' + parts[-1])
+
+    def note(self, line):
+        """Print a line and add it to the run's log."""
+        print('  *', line)
+        with open(self.folder('LOG.md'), 'a') as f:
+            f.write(f"- [{self.clock()[10:]}, {self.map_name(self.map_id())}] {line}\n")
+
+    def report_battle(self, result, record):
+        """One row per battle, so that runs of different builds can be compared."""
+        path = self.folder('battles.csv')
+        fresh = not os.path.exists(path)
+        now = self.party()
+        faints = [m['name'] for m, (_, _, hp) in zip(now, record['start']) if hp and not m['hp']]
+        clean = lambda v: '"' + str(v).replace('"', '') + '"'
+        with open(path, 'a') as f:
+            if fresh:
+                f.write('play_time,map,opponent,foes,result,turns,potions,faints,party_before,party_after\n')
+            f.write(','.join(map(clean, (self.clock()[10:], self.map_name(self.map_id()), record['who'], ' '.join(record['foes']),
+                                         result, record['turns'], record['potions'], ' '.join(faints),
+                                         ' '.join(f'{n}:{lv}' for n, lv, _ in record['start']),
+                                         ' '.join(f"{m['name']}:{m['level']}:{m['hp']}/{m['top']}" for m in now)))) + '\n')
+        if record['who'] != 'wild':
+            self.note(f"{result} against {record['who']} ({', '.join(record['foes'])}) in {record['turns']} turns"
+                      + (f"; fainted: {', '.join(faints)}" if faints else '') + (f"; {record['potions']} Potions" if record['potions'] else ''))
+        elif result == 'lost' or faints:
+            self.note(f"{result} against wild {', '.join(record['foes'])}; fainted: {', '.join(faints)}")
+
     def switch(self, slot):
         if not 0 <= slot < len(self.party()):
             return print('no such party member')
-        key = self.key_of(slot)
+        self.do_switch(self.key_of(slot))
+        self.fight(turns=0)
+
+    def do_switch(self, key):
         if not self.in_battle() or not self.cursor_to('gActionSelectionCursor', 2):
             return print('not at the battle menu')
         self.tap('A')
@@ -1046,18 +1322,31 @@ class Game:
         self.run(20)
         self.tap('A')
         self.run(120)
+        trapped = False
         if self.callback('CB2_UpdatePartyMenu'):
-            print('cannot switch to that one')
+            trapped = True
+            print('  cannot switch now')
             for _ in range(5):
                 if not self.callback('CB2_UpdatePartyMenu'):
                     break
                 self.tap('B')
                 self.run(60)
-        self.fight(turns=0)
+        return not trapped
 
     def use_item(self, name, slot):
         """Use something from the ITEMS pocket on a party member."""
-        fighting, key = self.in_battle(), self.key_of(slot)
+        used = self.do_item(name, self.key_of(slot))
+        if used is None:
+            return
+        print(f'used {name}' if used else f'{name} had no effect')
+        if self.in_battle():
+            return self.fight(turns=0)
+        m = self.party()[slot]
+        print(f"  {m['name']} HP {m['hp']}/{m['top']} {m['status']}")
+
+    def do_item(self, name, key):
+        """True if the item was used up, False if it did nothing, None if we could not try."""
+        fighting = self.in_battle()
         stock = lambda: next((n for item, n in self.pockets()[1]['items'] if item == name), 0)
         before, order = stock(), [item for item, _ in self.pockets()[1]['items']]
         if not before:
@@ -1093,17 +1382,27 @@ class Game:
             self.run(40)
             if stock() < before:
                 break
-        print(f'used {name}' if stock() < before else f'{name} had no effect')
+        used = stock() < before
         self.run(120)
         if fighting:
-            self.fight(turns=0)
+            for _ in range(10):  # an item without effect leaves us in the menus
+                if not self.callback('CB2_UpdatePartyMenu') and not self.callback('CB2_BagMenuRun'):
+                    break
+                self.tap('B')
+                self.run(60)
         else:
             self.back_out()
-            m = self.party()[slot]
-            print(f"  {m['name']} HP {m['hp']}/{m['top']} {m['status']}")
+        return used
 
     def learn(self, slot):
-        """Accept a new move, forgetting move 0-3."""
+        """Accept a new move, forgetting move 0-3, and play on."""
+        if self.pick_forgotten(slot):
+            if self.in_battle():
+                self.fight()
+            else:
+                self.dismiss()
+
+    def pick_forgotten(self, slot):
         for _ in range(25):
             if self.callback('CB2_RunPokemonSummaryScreen') and not self.fading():
                 break
@@ -1117,10 +1416,7 @@ class Game:
             self.run(10)
         self.tap('A')
         self.run(90)
-        if self.in_battle():
-            self.fight()
-        else:
-            self.dismiss()
+        return True
 
     def type_name(self, name):
         """Replace whatever the naming screen holds with NAME, and confirm."""
@@ -1165,6 +1461,11 @@ class Game:
         self.run(20)
         self.tap('A')
         self.run(150)
+        for _ in range(8):  # with a full party, a note says which box it went to
+            if not self.callback('CB2_NamingScreen'):
+                break
+            self.tap('A')
+            self.run(100)
         print('named', name)
 
     def intro(self, name, rival, gender='BOY'):
@@ -1219,7 +1520,7 @@ class Game:
             self.tap('B')
             self.run(40)
 
-    def make_lead(self, slot):
+    def make_lead(self, slot, quiet=False):
         if not 0 < slot < len(self.party()):
             return print('pick a party member from 2 up')
         if not self.free() or not self.start_menu(1):
@@ -1241,7 +1542,8 @@ class Game:
         self.tap('A')
         self.run(90)
         self.back_out()
-        print('party:', ', '.join(f"{m['name']} L{m['level']} {m['hp']}/{m['top']}" for m in self.party()))
+        if not quiet:
+            print('party:', ', '.join(f"{m['name']} L{m['level']} {m['hp']}/{m['top']}" for m in self.party()))
 
     def save_game(self, path=None):
         if not self.free():
@@ -1258,8 +1560,11 @@ class Game:
         if not saved or not self.free():
             return print('saving went wrong; take a screenshot')
         print('saved in-game at', self.map_name(self.map_id()), self.player()[:2], self.clock())
-        if path and not self.lib.pt_write_sav(self.core, path.encode()):
-            die('could not write ' + path)
+        if path:
+            path = path if '/' in path else self.folder('saves', path.removesuffix('.sav') + '.sav')
+            if not self.lib.pt_write_sav(self.core, path.encode()):
+                die('could not write ' + path)
+            print('exported', os.path.relpath(path, ROOT))
 
     def task(self, name):
         """Index of an active task, or None."""
@@ -1318,9 +1623,13 @@ class Game:
                 if row() == names.index(name):
                     break
                 self.tap('DOWN' if row() < names.index(name) else 'UP')
-            self.tap('A')
-            how_many = 'Task_BuyHowManyDialogueHandleInput'
-            if not self.until(lambda: self.task(how_many) is not None):
+            how_many, price = 'Task_BuyHowManyDialogueHandleInput', self.get('H', 'gItems', stock[names.index(name)] * 44 + 16)
+            for _ in range(4 if self.pockets()[0] >= price else 0):  # the list may ignore the first press
+                if self.task('Task_BuyMenu') is not None:
+                    self.tap('A')
+                if self.until(lambda: self.task(how_many) is not None, 200):
+                    break
+            else:
                 print('cannot buy', name, '(not enough money?)')
                 self.tap('A')
                 self.run(60)
@@ -1343,12 +1652,379 @@ class Game:
     def clock(self):
         return 'play time %d:%02d:%02d' % self.get('HBB', self.get('I', 'gSaveBlock2Ptr'), 0xE)
 
-    def grind(self, level):
+    def catch(self, species, nickname=None, least=0):
+        """Hunt for a species in this map's grass; other wild Pokemon are fought or fled."""
+        species = species.upper()
+        for _ in range(150):
+            if not self.tend():
+                home = self.map_name(self.map_id())
+                if not self.heal() or not self.travel(home):
+                    return print('catch stopped')
+            if not self.pace(self.grass()):
+                return
+            if not self.await_battle():
+                if not self.interrupted():
+                    return print('catch stopped')
+                continue
+            self.run(60)
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.await_turn()
+            foe = self.battler(1)
+            if foe['name'] != species or foe['level'] < least:
+                if self.fight(quiet=True) not in ('won', 'ran', 'caught'):
+                    return print('catch stopped')
+                continue
+            print(f'  found {species} L{foe["level"]}')
+            record = dict(who='wild', foes=[f'{species} L{foe["level"]}'], turns=0, potions=0,
+                          start=[(m['name'], m['level'], m['hp']) for m in self.party()])
+            for _ in range(30):
+                record['turns'] += 1
+                if not self.in_battle():
+                    break
+                me, foe = self.battler(0), self.battler(1)
+                balls = sum(n for _, n in self.pockets()[1]['balls'])
+                if not balls:
+                    return print('no balls left')
+                hits = []
+                for slot, move in enumerate(me['moves']):
+                    if move and me['pp'][slot] and self.get('B', 'gBattleMoves', move * 12 + 1):
+                        only = dict(me, moves=tuple(move if i == slot else 0 for i in range(4)))
+                        hits.append((-self.odds(only, foe, foe['hp'] / foe['top'])[1], slot))
+                gentle = [h for h in hits if -h[0] >= 4]  # frail species take twice the estimate
+                with contextlib.redirect_stdout(io.StringIO()):
+                    if me['hp'] and foe['hp'] > foe['top'] * 0.4 and gentle:
+                        ended = self.fight(max(gentle)[1], 1)
+                    else:
+                        ended = self.throw()
+                if self.asks(self.text(self.mem('gDisplayedStringBattle', 300))) and 'nickname' in self.text(self.mem('gDisplayedStringBattle', 300)):
+                    self.report_battle('caught', record)
+                    self.note(f'caught {species} L{foe["level"]}' + (f' "{nickname}"' if nickname else ''))
+                    if nickname:
+                        return self.nickname(nickname)
+                    return self.fight()
+                if ended == 'lost':
+                    return print('catch stopped: lost')
+            print('  it got away')
+            self.settle()
+
+    # --- looking after the party ---
+    def fitness(self):
+        """Share of the fighting party's HP that is left."""
+        mons = [m for m in self.party() if m['name'] not in self.config['bench']] or self.party()
+        return sum(m['hp'] for m in mons) / max(1, sum(m['top'] for m in mons))
+
+    def use_best_potion(self, i):
+        m, stock = self.party()[i], dict(self.pockets()[1]['items'])
+        have = sorted((v, n) for n, v in POTIONS.items() if n in stock)
+        if have:
+            pick = next((n for v, n in have if v >= m['top'] - m['hp']), have[-1][1])
+            if self.do_item(pick, self.key_of(i)):
+                print(f"  used {pick} on {m['name']} ({m['hp']}/{m['top']})")
+                return True
+
+    def tend(self, urgent=False):
+        """Cure poison and pick a fit leader. False if the party needs a Pokemon Center."""
+        for i, m in enumerate(self.party()):
+            cure = {'paralyzed': 'PARLYZ HEAL', 'burned': 'BURN HEAL', 'asleep': 'AWAKENING', 'frozen': 'ICE HEAL'}.get(m['status'])
+            if cure and m['hp'] and cure in dict(self.pockets()[1]['items']):
+                self.do_item(cure, self.key_of(i))
+                print(f"  used {cure} on {m['name']}")
+            if m['hp'] and m['status'] == 'poisoned':
+                if any(n == 'ANTIDOTE' for n, _ in self.pockets()[1]['items']):
+                    self.do_item('ANTIDOTE', self.key_of(i))
+                    print(f"  used ANTIDOTE on {m['name']}")
+                elif m['hp'] < 12 and urgent:
+                    self.use_best_potion(i)
+        mons = self.party()
+        fit = [i for i, m in enumerate(mons) if m['hp'] > m['top'] * 0.5 and m['name'] not in self.config['bench'] and self.fuel(i)]
+        if not fit:
+            fit = [i for i, m in enumerate(mons) if m['hp'] > m['top'] * LOW_HP and m['name'] not in self.config['bench'] and self.fuel(i)]
+        if not fit:
+            best = max(range(len(mons)), key=lambda i: mons[i]['hp'] and mons[i]['level'])
+            if not urgent or not self.use_best_potion(best):
+                if best and mons[0]['hp'] <= mons[0]['top'] * LOW_HP and mons[best]['hp'] > mons[0]['hp']:
+                    self.make_lead(best, quiet=True)
+                return False
+            fit = [best]
+        # The weakest fit member leads: it shares the experience, and the autopilot swaps it out of danger.
+        want = min(fit, key=lambda i: mons[i]['level'])
+        if 0 not in fit or mons[0]['level'] >= mons[want]['level'] + 2:
+            if want:
+                self.make_lead(want, quiet=True)
+        return self.fitness() >= 0.35
+
+    def fuel(self, i):
+        """PP left in a member's attacks, or 0 if nearly spent."""
+        m = self.mon(i)
+        left = sum(m['pp'][n] for n, move in enumerate(m['moves']) if move and self.get('B', 'gBattleMoves', move * 12 + 1))
+        return left if left > 4 else 0
+
+    # --- trainers ---
+    def flag(self, number):
+        return self.get('B', self.get('I', 'gSaveBlock1Ptr'), 0xEE0 + number // 8) >> number % 8 & 1
+
+    def trainers(self, ids):
+        """{object ID: (x, y)} of the trainers on a map that are not beaten yet."""
+        out, events = {}, self.get('I', self.get('I', self.get('I', 'gMapGroups', ids[0] * 4), ids[1] * 4), 4)
+        for i in range(self.get('B', events)):
+            raw = self.mem(self.get('I', events, 4), 24, i * 24)
+            x, y, _, _, kind = struct.unpack_from('<hhBBxxH', raw, 4)
+            script, hidden = struct.unpack_from('<IH', raw, 16)
+            code = self.mem(script, 4) if script else b'\0'
+            if raw[2] != 0xFF and kind and code[0] == 0x5C and not (hidden and self.flag(hidden)):
+                if not self.flag(0x500 + struct.unpack_from('<H', code, 2)[0]):
+                    out[raw[0]] = x, y
+        return out
+
+    def clear(self, names):
+        """Beat every reachable trainer on some maps, collecting the items we walk past."""
+        areas, tried = [self.find_map(n) for n in names], collections.Counter()
+        for _ in range(200):
+            if not self.free():
+                self.settle(200)
+                if not self.free() and not self.interrupted():
+                    return print('clear stopped: something needs a decision')
+            if not self.tend():
+                print(f'  fitness {self.fitness():.0%}: going to heal')
+                if not self.heal():
+                    return print('clear stopped on the way to heal')
+                self.tend()
+            targets = {}
+            for ids in areas:
+                live = {raw[8]: (x, y) for _, raw, x, y in self.objects() if (raw[10], raw[9]) == ids}
+                for n, spot in self.trainers(ids).items():
+                    if tried[ids, n] < 3:
+                        targets[ids, *(live.get(n, spot) if ids == self.map_id() else spot)] = ids, n
+            for (ids, n), spot in list(self.items_seen.items()):
+                if ids in areas and tried[ids, n] < 2:
+                    targets[ids, *spot] = ids, n
+            near = {(ids, x + dx, y + dy): (ids, n) for (ids, x, y), (_, n) in targets.items() for _, dx, dy, _ in DIRS.values()}
+            goal = lambda ids, x, y, _: (ids, x, y) in near
+            if not targets or self.plan(goal) is None:
+                break
+            before = self.map_id()
+            if not self.follow(goal, 'a trainer', careful=True):
+                if not self.party_alive() or self.in_battle() or not self.free():
+                    return print('clear stopped')
+                tried['stops'] += 1
+                if tried['stops'] > 25:
+                    return print('clear stopped: interrupted too often')
+                continue
+            ids, n = near.get((self.map_id(), *self.player()[:2]), (None, None))
+            if ids is None:
+                continue
+            tried[ids, n] += 1
+            item = (ids, n) in self.items_seen
+            if not item and n not in self.trainers(ids):
+                continue
+            with contextlib.redirect_stdout(io.StringIO()) as said:
+                self.talkto(n)
+            if item:
+                self.items_seen.pop((ids, n), None)
+                got = re.search(r'(?:found|Obtained)[^!]*!?', said.getvalue().replace('\n  | ', ' '))
+                print('  item:', got[0] if got else 'nothing')
+            if self.await_battle() or not self.free():
+                if not self.interrupted():
+                    return print('clear stopped')
+        left = {self.map_name(ids): list(self.trainers(ids)) for ids in areas if self.trainers(ids)}
+        print('cleared', ' '.join(names), f'- cannot reach or beat yet: {left}' if left else '- every trainer beaten')
+        self.info()
+
+    def party_alive(self):
+        return any(m['hp'] for m in self.party())
+
+    def train(self, level, slots):
+        """Bring party members up to a level one after another."""
+        keys = [self.key_of(i) for i in (slots or range(len(self.party())))]
+        for key in keys:
+            m = self.mon(self.menu_slot(key))
+            if m['level'] < level:
+                if self.menu_slot(key):
+                    self.make_lead(self.menu_slot(key), quiet=True)
+                self.grind(level, key)
+
+    def teach(self, item, slot, forget=None):
+        """Use a TM or HM from the TM Case."""
+        key = self.key_of(slot)
+        order = [n for n, _ in self.pockets()[1]['tms']]
+        if item not in order:
+            return print(f'no {item}; have:', ', '.join(order))
+        before = self.mon(slot)['moves']
+        if all(before) and forget is None:
+            return print('it knows four moves: say which slot to forget:', ', '.join(map(self.move_name, before)))
+        if not self.free() or not self.start_menu(2):
+            return print('cannot open the bag now')
+        self.tap('A')
+        self.until(lambda: self.callback('CB2_BagMenuRun') and not self.fading())
+        self.run(60)
+        for _ in range(3):
+            pocket = self.get('H', 'gBagMenuState', 6)
+            if pocket == 1:
+                break
+            self.tap('RIGHT' if pocket < 1 else 'LEFT')
+            self.run(40)
+        row = lambda: self.get('H', 'gBagMenuState', 10) + self.get('H', 'gBagMenuState', 16)
+        want = [n for n, _ in self.pockets()[1]['key']].index('TM CASE')
+        for _ in range(40):
+            if row() == want:
+                break
+            self.tap('DOWN' if row() < want else 'UP')
+            self.run(4)
+        self.tap('A')
+        self.run(40)
+        self.tap('A')
+        self.run(200)
+        row = lambda: sum(self.get('HH', 'sTMCaseStaticResources', 8))
+        want = [n for n, _ in self.pockets()[1]['tms']].index(item)
+        for _ in range(60):
+            if row() == want:
+                break
+            self.tap('DOWN' if row() < want else 'UP')
+            self.run(4)
+        self.tap('A')
+        self.run(40)
+        for _ in range(12):  # USE, then the "booted up" text and its question
+            if self.task('Task_HandleChooseMonInput') is not None and not self.fading():
+                break
+            self.tap('A')
+            self.run(60)
+        else:
+            return print('could not get to the party menu; take a screenshot')
+        self.run(20)
+        self.party_cursor(self.menu_slot(key))
+        self.tap('A')
+        self.run(60)
+        if all(before):
+            if not self.pick_forgotten(forget):
+                self.back_out()
+                return print('it cannot learn that')
+        self.run(200)
+        for _ in range(12):
+            if self.free():
+                break
+            self.tap('B')
+            self.run(60)
+        self.back_out()
+        after = self.mon(self.menu_slot(key))
+        new = set(after['moves']) - set(before)
+        if not new:
+            return print(f"{after['name']} did not learn it")
+        lost = set(before) - set(after['moves'])
+        self.note(f"taught {after['name']} {self.move_name(new.pop())}" + (f' over {self.move_name(lost.pop())}' if lost else ''))
+
+    def flash(self):
+        slot = next((i for i in range(len(self.party())) if 148 in self.mon(i)['moves']), None)
+        if slot is None or not self.free() or not self.start_menu(1):
+            return print('cannot use Flash now')
+        self.tap('A')
+        self.until(lambda: self.task('Task_HandleChooseMonInput') is not None and not self.fading())
+        self.run(20)
+        self.party_cursor(slot)
+        self.tap('A')
+        self.until(lambda: self.task('Task_HandleSelectionMenuInput') is not None)
+        self.run(20)
+        menu = self.get('I', 'sPartyMenuInternal')
+        actions = list(self.mem(menu, self.get('B', menu, 0x17), 0xF))
+        for _ in range(actions.index(FLASH_ACTION)):
+            self.tap('DOWN')
+        self.tap('A')
+        self.run(120)
+        for _ in range(12):
+            if self.free():
+                break
+            self.tap('B')
+            self.run(60)
+        print('used Flash' if self.flag(0x806) else 'Flash did nothing here')
+
+    def can_cut(self):
+        return self.flag(0x821) and any(CUT in self.mon(i)['moves'] for i in range(len(self.party())))
+
+    def cut_ahead(self, d):
+        x, y = self.player()[:2]
+        spot = x + DIRS[d][1], y + DIRS[d][2]
+        return any((ox, oy) == spot and self.gfx.get(raw[5]) == 'CUT_TREE' and not raw[2] & 1 for _, raw, ox, oy in self.objects())
+
+    def cut(self, d):
+        self.face(d)
+        with contextlib.redirect_stdout(io.StringIO()):
+            for _ in range(4):
+                if self.talk(20) != 'choice':
+                    break
+                self.tap('A')
+            self.settle(600)
+        if self.cut_ahead(d):
+            return print('the tree did not fall; take a screenshot')
+        print('  cut down a tree')
+        return True
+
+    def trashcans(self):
+        """Vermilion Gym: search cans until one hides a switch, then the cans next to it.
+
+        Only the text on screen is used, as a player would.
+        """
+        events = self.get('I', 'gMapHeader', 4)
+        signs = [self.get('HH', self.get('I', events, 16), i * 12) for i in range(self.get('B', events, 3))]
+        block = lambda x, y: self.get('H', self.get('I', 'VMap', 8), 2 * (x + 7 + self.get('i', 'VMap') * (y + 7))) & 0x3FF
+        kinds = collections.Counter(block(*c) for c in signs)
+        cans = [c for c in signs if block(*c) == kinds.most_common(1)[0][0]]
+        if len(cans) < 9:
+            return print('no field of trash cans on this map')
+        step = min(abs(a[0] - b[0]) + abs(a[1] - b[1]) for a in cans for b in cans if a != b)
+        first, todo, tries = None, list(cans), 0
+        while tries < 200:
+            at, home = self.player()[:2], self.map_id()
+            can = min(todo, key=lambda c: abs(c[0] - at[0]) + abs(c[1] - at[1]))
+            beside = {(can[0] - dx, can[1] - dy): d for d, (_, dx, dy, _) in DIRS.items()}
+            if not self.follow(lambda ids, x, y, _: ids == home and (x, y) in beside, f'the can at {can}'):
+                return
+            self.face(beside[self.player()[:2]])
+            with contextlib.redirect_stdout(io.StringIO()) as said:
+                self.talk(40)
+            text, tries = said.getvalue().replace('\n  | ', ' '), tries + 1
+            if 'second' in text:
+                self.note(f'solved the trash cans after {tries} tries')
+                return True
+            if 'already' in text or 'reset' not in text and 'first' not in text and first:
+                return print('unexpected text:', text)
+            if 'first' in text:
+                first = can
+                todo = [c for c in cans if abs(c[0] - can[0]) + abs(c[1] - can[1]) == step]
+            elif first:  # wrong second can: both switches have moved
+                first, todo = None, list(cans)
+            else:
+                todo.remove(can)
+        print('gave up on the trash cans')
+
+    # --- keeping a record ---
+    def snap(self, name):
+        folder = os.path.dirname(self.folder('screenshots', 'x'))
+        count = sum(f.endswith('.png') for f in os.listdir(folder)) if os.path.isdir(folder) else 0
+        self.shot(self.folder('screenshots', f'{count + 1:02}-{name}.png'))
+
+    def screen(self, entry, name):
+        """Screenshot of a Start menu screen (1 POKeMON, 3 Trainer Card)."""
+        if self.free() and self.start_menu(entry):
+            self.tap('A')
+            self.run(200)
+            self.snap(name)
+            self.back_out()
+
+    def milestone(self, name):
+        self.screen(1, name + '-party')
+        self.screen(3, name + '-card')
+        self.save_game(name)
+        self.note(f'milestone {name}: ' + ', '.join(
+            f"{m['name']} L{m['level']} ({'/'.join(self.move_name(v) for v in m['moves'] if v)})"
+            for m in map(self.mon, range(len(self.party())))) + f'; money {self.pockets()[0]}')
+
+    def grind(self, level, key=None):
         at, spent = self.grass(), False
         if self.plan(at) is None:
             return print('no wild Pokemon to reach on this map')
+        key = key or self.key_of(0)
         for _ in range(4000):
-            mon = self.party()[0]
+            slot = self.menu_slot(key)
+            mon = self.party()[slot]
             if mon['level'] >= level:
                 return print(f"grind done: {mon['name']} L{mon['level']} HP {mon['hp']}/{mon['top']}")
             if spent or mon['hp'] <= mon['top'] * LOW_HP or mon['status'] == 'poisoned':
@@ -1356,10 +2032,15 @@ class Game:
                 if not self.heal():
                     return
                 spent = False
+            if self.menu_slot(key):
+                self.make_lead(self.menu_slot(key), quiet=True)
             self.last_mon = None
-            if not self.pace(at) or not self.interrupted():
+            self.resting = True
+            ok = self.pace(at) and self.interrupted()
+            self.resting = False
+            if not ok:
                 return print('grind stopped')
-            if self.last_mon:
+            if self.last_mon and self.key_of(0) == key:
                 me = self.last_mon
                 attacks = [me['pp'][i] for i, move in enumerate(me['moves'])
                            if move and self.get('B', 'gBattleMoves', move * 12 + 1)]
@@ -1389,7 +2070,9 @@ class Game:
         for i in range(min(self.get('B', 'gPlayerPartyCount'), 6)):
             raw = self.mem('gPlayerParty', 100, i * 100)
             level, _, hp, top = struct.unpack_from('<BBHH', raw, 84)
-            print(f'  party {i + 1}: {self.text(raw[8:18])} L{level} HP {hp}/{top}', self.status(raw))
+            m = self.mon(i)
+            moves = ', '.join(f"{self.move_name(v)} {m['pp'][n]}" for n, v in enumerate(m['moves']) if v)
+            print(f'  party {i + 1}: {self.text(raw[8:18])} L{level} HP {hp}/{top} {self.status(raw)}({moves})')
 
     def show_map(self, radius):
         px, py = self.player()[:2]
@@ -1447,7 +2130,7 @@ def execute(g, line):
     elif cmd == 'travel':
         g.travel(args[0], tuple(int(v) for v in args[1].split(',')) if len(args) > 1 else None)
     elif cmd == 'heal':
-        g.heal(alert=True)
+        g.heal()
     elif cmd == 'throw':
         g.throw()
     elif cmd == 'learn':
@@ -1460,6 +2143,37 @@ def execute(g, line):
         g.nickname(line.split(None, 1)[1])
     elif cmd == 'save':
         g.save_game(*args)
+    elif cmd == 'check':
+        g.check(tuple(int(v) for v in args[0].split(',')))
+    elif cmd == 'catch':
+        g.catch(args[0].replace('_', ' '), args[1] if len(args) > 1 else None, int(args[2]) if len(args) > 2 else 0)
+    elif cmd == 'clear':
+        g.clear(args)
+    elif cmd == 'trainers':
+        for name in args:
+            print(f'  {name}:', g.trainers(g.find_map(name)))
+    elif cmd == 'train':
+        g.train(int(args[0]), [int(a) - 1 for a in args[1:]])
+    elif cmd == 'bench':
+        g.config['bench'] = args
+        json.dump(g.config, open(os.path.join(OUT, g.session + '.json'), 'w'))
+    elif cmd == 'teach':
+        g.teach(args[0].upper(), int(args[1]) - 1, int(args[2]) - 1 if len(args) > 2 else None)
+    elif cmd == 'flash':
+        g.flash()
+    elif cmd == 'trashcans':
+        g.trashcans()
+    elif cmd == 'record':
+        open(os.path.join(OUT, 'run'), 'w').write(args[0])
+        print('recording in', os.path.relpath(os.path.dirname(g.folder('x')), ROOT))
+    elif cmd == 'snap':
+        g.snap(args[0])
+    elif cmd == 'party':
+        g.screen(1, args[0])
+    elif cmd == 'milestone':
+        g.milestone(args[0])
+    elif cmd == 'log':
+        g.note(line.split(None, 1)[1])
     elif cmd == 'menu':
         if g.start_menu(['pokedex', 'pokemon', 'bag', 'card', 'save', 'option'].index(args[0].lower())):
             g.tap('A')
@@ -1516,15 +2230,23 @@ def main():
     if first[0] == 'new':
         commands.pop(0)
     elif first[0] == 'sav':
-        if not g.lib.pt_load_sav(g.core, first[1].encode()):
+        name, g.session = g.session, 'main'  # any session may start from the run's saves
+        path = first[1] if '/' in first[1] else g.folder('saves', first[1].removesuffix('.sav') + '.sav')
+        g.session = name
+        if not g.lib.pt_load_sav(g.core, path.encode()):
             die('could not load ' + first[1])
         g.resume()
         commands.pop(0)
     elif first[0] != 'back':
         g.load(args.session)
-    for line in commands:
-        execute(g, line)
-    g.save(args.session)
+    began = time.time()
+    try:
+        for line in commands:
+            execute(g, line)
+        g.save(args.session)
+    finally:
+        with open(g.folder('calls.tsv'), 'a') as f:
+            f.write(f"{time.strftime('%F %T')}\t{time.time() - began:.1f}\t{'; '.join(args.commands)}\n")
 
 
 if __name__ == '__main__':

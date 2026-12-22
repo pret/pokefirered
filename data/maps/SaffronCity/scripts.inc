@@ -122,3 +122,48 @@ SaffronCity_EventScript_SilphProductSign::
 SaffronCity_EventScript_TrainerFanClubSign::
 	msgbox SaffronCity_Text_TrainerFanClubSign, MSGBOX_SIGN
 	end
+
+SaffronCity_EventScript_GymEntrance::
+	goto_if_set FLAG_DEFEATED_SABRINA, EventScript_ReleaseEnd
+	lock
+	applymovement LOCALID_SAFFRON_GYMKEEPER, SaffronCity_Mov_GuardHalt
+	applymovement LOCALID_PLAYER, SaffronCity_Mov_PlayerStepBack
+	msgbox SaffronCity_Text_GymGateKeeper_Halt, MSGBOX_DEFAULT
+	delay 20
+	checkgympartylimit TRAINER_LEADER_SABRINA
+	goto_if_eq VAR_RESULT, TRUE, SaffronCity_EventScript_GymGateKeeperAllowEntry
+	msgbox SaffronCity_Text_GymGateKeeper_Deny, MSGBOX_DEFAULT
+	applymovement LOCALID_SAFFRON_GYMKEEPER, SaffronCity_Mov_GuardReset
+	waitmovement LOCALID_SAFFRON_GYMKEEPER
+	release
+	end
+
+SaffronCity_EventScript_GymGateKeeperAllowEntry::
+	msgbox SaffronCity_Text_GymGateKeeper_Allow, MSGBOX_DEFAULT
+	applymovement LOCALID_SAFFRON_GYMKEEPER, SaffronCity_Mov_GuardReset
+	waitmovement LOCALID_SAFFRON_GYMKEEPER
+	applymovement LOCALID_PLAYER, SaffronCity_Mov_PlayerEnterGym
+	waitmovement LOCALID_PLAYER
+	release
+	end
+
+SaffronCity_Mov_GuardHalt:
+	face_left
+	walk_left
+	face_down
+	step_end
+
+SaffronCity_Mov_PlayerStepBack:
+	walk_down
+	face_up
+	step_end
+
+SaffronCity_Mov_GuardReset:
+	face_right
+	walk_right
+	face_down
+	step_end
+
+SaffronCity_Mov_PlayerEnterGym:
+	walk_up
+	step_end

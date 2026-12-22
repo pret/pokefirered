@@ -180,6 +180,8 @@ class Game:
                 self.gfx.setdefault(int(m[2]), m[1])
         self.key_classes = {int(m[1]) for m in re.finditer(r'#define TRAINER_CLASS_(?:%s)\s+(\d+)' % '|'.join(KEY_CLASSES),
                                                            open(os.path.join(ROOT, 'include/constants/trainers.h')).read())}
+        # Builds with a physical/special split store it in each move; otherwise the type decides.
+        self.split = bool(re.search(r'struct BattleMove\s*\{[^}]*\bsplit;', open(os.path.join(ROOT, 'include/pokemon.h')).read()))
         self.record = None  # the battle in progress; it is kept with each savestate
         self.last_mon, self.spotted, self.items_seen = None, set(), {}
         self.resting = False  # `grind` and `heal` choose the lead themselves
@@ -594,6 +596,10 @@ class Game:
                     types=set(self.mem('gSpeciesInfo', 2, species * 28 + 6)), status=self.status(raw),
                     attack=attack, defense=defense, special=special, spdef=spdef)
 
+    def physical(self, move):
+        effect, power, kind, *_, split = self.mem('gBattleMoves', 10, move * 12)
+        return split == 0 if self.split else kind < 9
+
     def move_name(self, move):
         return self.text(self.mem('gMoveNames', 13, move * 13))
 
@@ -609,10 +615,10 @@ class Game:
             return 0, 99
         effect, power, kind, accuracy = self.mem('gBattleMoves', 4, me['moves'][slot] * 12)
         ours = (40 if power == 1 else power) * {29: 3, 44: 2}.get(effect, 1) * (0.5 if effect in SLOW_EFFECTS else 1)
-        ours = (base * ours * (me['attack'] if kind < 9 else me['special']) / stat / 50 + 2) \
+        ours = (base * ours * (me['attack'] if self.physical(me['moves'][slot]) else me['special']) / stat / 50 + 2) \
             * (1.5 if kind in me['types'] else 1) * self.versus(kind, foe['types']) * (accuracy or 100) / 100
         theirs = max((((2 * foe['level'] / 5 + 2) * min(25 + foe['level'], 60) * stat
-                       / (me['defense'] if kind < 9 else me['spdef']) / 50 + 2) * 1.5 * self.versus(kind, me['types'])
+                       / (min(me['defense'], me['spdef']) if self.split else me['defense'] if kind < 9 else me['spdef']) / 50 + 2) * 1.5 * self.versus(kind, me['types'])
                       for kind in foe['types']), default=1)
         theirs = max(theirs, (2 * foe['level'] / 5 + 2) * 40 * stat / me['defense'] / 50 + 2)
         kill = max(1, -(-health * share // max(ours, 0.1)))
@@ -640,7 +646,7 @@ class Game:
             if (move, foe['name']) in self.useless:
                 continue
             score = (40 if power == 1 else power) * (accuracy or 100) * {29: 3, 44: 2}.get(effect, 1)
-            score *= (me['attack'] if kind < 9 else me['special']) * (1.5 if kind in me['types'] else 1)
+            score *= (me['attack'] if self.physical(move) else me['special']) * (1.5 if kind in me['types'] else 1)
             score *= 0.5 if effect in SLOW_EFFECTS else 1
             score *= self.versus(kind, foe['types'])
             best = max(best, (score, slot), key=lambda v: v[0])
@@ -770,12 +776,12 @@ class Game:
     def easy_swap(self, mon, new):
         """Slot of an attack that the new one plainly improves on, or None if it is a real choice.
 
-        Same type (which in this game also means physical or special alike), no special
-        mechanics on either side, and more power after accuracy.
+        Same type, both physical or both special, no special mechanics on either side, and
+        more power after accuracy.
         """
         def rate(move):
             effect, power, kind, accuracy, pp = self.mem('gBattleMoves', 5, move * 12)
-            return kind, power * (accuracy or 100), effect in PLAIN_EFFECTS and power > 1, pp
+            return (kind, self.physical(move)), power * (accuracy or 100), effect in PLAIN_EFFECTS and power > 1, pp
         kind, worth, plain, pp = rate(new)
         if not plain or pp < MIN_SWAP_PP or new in HMS:  # an HM could never be forgotten again
             return None
@@ -791,6 +797,8 @@ class Game:
         """A move as its summary screen shows it."""
         _, power, kind, accuracy, pp = self.mem('gBattleMoves', 5, move * 12)
         name = self.text(self.mem('gTypeNames', 7, kind * 7))
+        if self.split and power:
+            name += ' physical' if self.physical(move) else ' special'
         return f"{self.move_name(move)} ({name}, power {power or '-'}, accuracy {accuracy or '-'}, PP {pp})"
 
     def answer_learning(self):

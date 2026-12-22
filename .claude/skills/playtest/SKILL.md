@@ -34,8 +34,9 @@ Three rules are built into the tool. Do not work around them:
   medicine. Needing more is a finding about the game's balance, so let the battle be lost.
   LOG.md says when the autopilot wanted more; note it yourself for battles you play.
 - **You choose which move to forget.** `learn SLOT` or `learn none` answers the offer. The tool
-  only decides an easy swap: an attack of the same type as an old one, with more power after
-  accuracy, where neither has special mechanics (Bubble to Water Gun). It logs those.
+  only decides an easy swap: an attack of the same type and category (physical or special) as an
+  old one, with more power after accuracy, where neither has special mechanics (Bubble to
+  Water Gun). It logs those.
 
 When extending `playtest.py`:
 - Add a command for a chore that keeps costing steps and that any player would do the same way.
@@ -179,6 +180,8 @@ When extending `playtest.py`:
 - The tool looks symbols up in `pokefirered.elf`, so moved variables are fine, but
   field offsets are hard-coded. After changing `ObjectEvent`, `PlayerAvatar`,
   `BattlePokemon`, `Pokemon`, `Main`, `Task`, `MapHeader` or tileset structs, update them.
+- If `struct BattleMove` has a `split` member (expected at byte 9), it decides whether a
+  move is physical or special. Without one, the type does, as in the original game.
 
 **Host**
 - Needs the `mgba` and `core18` snaps, `gcc` and `arm-none-eabi-nm`. The C shim is

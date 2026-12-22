@@ -136,6 +136,8 @@ static void Cmd_end(void);
 static void Cmd_if_level_compare(void);
 static void Cmd_if_target_taunted(void);
 static void Cmd_if_target_not_taunted(void);
+static void Cmd_get_move_split_from_result(void);
+static void Cmd_if_has_move_with_split(void);
 
 static void RecordLastUsedMoveByTarget(void);
 static void BattleAI_DoAIProcessing(void);
@@ -240,6 +242,8 @@ static const BattleAICmdFunc sBattleAICmdTable[] =
     Cmd_if_level_compare,                 // 0x5B
     Cmd_if_target_taunted,                // 0x5C
     Cmd_if_target_not_taunted,            // 0x5D
+    Cmd_get_move_split_from_result,       // 0x5E
+    Cmd_if_has_move_with_split,           // 0x5F
 };
 
 static const u16 sDiscouragedPowerfulMoveEffects[] =
@@ -1625,6 +1629,47 @@ static void Cmd_if_has_move_with_effect(void)
     }
 }
 
+// Target moves come from BATTLE_HISTORY, i.e. only moves the AI has seen it use.
+static void Cmd_if_has_move_with_split(void)
+{
+    u32 i;
+    u16 move;
+
+    switch (sAIScriptPtr[1])
+    {
+    case AI_USER:
+    case AI_USER_PARTNER:
+        for (i = 0; i < MAX_MON_MOVES; i++)
+        {
+            move = gBattleMons[gBattlerAttacker].moves[i];
+            if (move != MOVE_NONE && MOVE_SPLIT(move) == sAIScriptPtr[2])
+                break;
+        }
+        if (i != MAX_MON_MOVES)
+            sAIScriptPtr = T1_READ_PTR(sAIScriptPtr + 3);
+        else
+            sAIScriptPtr += 7;
+        break;
+    case AI_TARGET:
+    case AI_TARGET_PARTNER:
+        for (i = 0; i < ARRAY_COUNT(BATTLE_HISTORY->usedMoves[0]); i++)
+        {
+            move = BATTLE_HISTORY->usedMoves[gBattlerTarget >> 1][i];
+            // usedMoves can hold 0xFFFF for a non-move (e.g. confusion self-hit)
+            if (move != MOVE_NONE && move < MOVES_COUNT && MOVE_SPLIT(move) == sAIScriptPtr[2])
+                break;
+        }
+        if (i != ARRAY_COUNT(BATTLE_HISTORY->usedMoves[0]))
+            sAIScriptPtr = T1_READ_PTR(sAIScriptPtr + 3);
+        else
+            sAIScriptPtr += 7;
+        break;
+    default:
+        sAIScriptPtr += 7;
+        break;
+    }
+}
+
 static void Cmd_if_doesnt_have_move_with_effect(void)
 {
     int i;
@@ -1840,6 +1885,13 @@ static void Cmd_get_move_power_from_result(void)
 static void Cmd_get_move_effect_from_result(void)
 {
     AI_THINKING_STRUCT->funcResult = gBattleMoves[AI_THINKING_STRUCT->funcResult].effect;
+
+    sAIScriptPtr += 1;
+}
+
+static void Cmd_get_move_split_from_result(void)
+{
+    AI_THINKING_STRUCT->funcResult = MOVE_SPLIT(AI_THINKING_STRUCT->funcResult);
 
     sAIScriptPtr += 1;
 }

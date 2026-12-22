@@ -356,8 +356,8 @@
 #define MOVE_WATER_PULSE 352
 #define MOVE_DOOM_DESIRE 353
 #define MOVE_PSYCHO_BOOST 354
-
-#define MOVES_COUNT 355
+#define MOVE_X_SCISSOR 355
+#define MOVES_COUNT 356
 
 // Used for checks for moves affected by Disable, Mimic, etc.
 #define MOVE_UNAVAILABLE 0xFFFF
@@ -380,5 +380,9 @@
 #define MOVETUTOR_FRENZY_PLANT 15
 #define MOVETUTOR_BLAST_BURN   16
 #define MOVETUTOR_HYDRO_CANNON 17
+
+#define MOVE_SPLIT_PHYSICAL    0
+#define MOVE_SPLIT_SPECIAL     1
+#define MOVE_SPLIT_STATUS      2
 
 #endif  // GUARD_CONSTANTS_MOVES_H

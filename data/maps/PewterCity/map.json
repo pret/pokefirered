@@ -99,20 +99,6 @@
       "flag": "FLAG_HIDE_PEWTER_CITY_GYM_GUIDE"
     },
     {
-      "type": "object",
-      "graphics_id": "OBJ_EVENT_GFX_CUT_TREE",
-      "x": 30,
-      "y": 5,
-      "elevation": 3,
-      "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
-      "movement_range_x": 1,
-      "movement_range_y": 1,
-      "trainer_type": "TRAINER_TYPE_NONE",
-      "trainer_sight_or_berry_tree_id": "0",
-      "script": "EventScript_CutTree",
-      "flag": "FLAG_TEMP_12"
-    },
-    {
       "local_id": "LOCALID_PEWTER_AIDE",
       "type": "object",
       "graphics_id": "OBJ_EVENT_GFX_SCIENTIST",
@@ -126,6 +112,21 @@
       "trainer_sight_or_berry_tree_id": "0",
       "script": "PewterCity_EventScript_RunningShoesAide",
       "flag": "FLAG_HIDE_PEWTER_CITY_RUNNING_SHOES_GUY"
+    },
+    {
+      "local_id": "LOCALID_PEWTER_GYMKEEPER",
+      "type": "object",
+      "graphics_id": "OBJ_EVENT_GFX_POLICEMAN",
+      "x": 16,
+      "y": 17,
+      "elevation": 3,
+      "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+      "movement_range_x": 1,
+      "movement_range_y": 1,
+      "trainer_type": "TRAINER_TYPE_NONE",
+      "trainer_sight_or_berry_tree_id": "0",
+      "script": "NULL",
+      "flag": "0"
     }
   ],
   "warp_events": [
@@ -242,6 +243,15 @@
       "var": "VAR_MAP_SCENE_PEWTER_CITY",
       "var_value": "1",
       "script": "PewterCity_EventScript_RunningShoesAideTriggerBottom"
+    },
+    {
+      "type": "trigger",
+      "x": 15,
+      "y": 17,
+      "elevation": 3,
+      "var": "VAR_MAP_SCENE_PEWTER_CITY",
+      "var_value": "0",
+      "script": "PewterCity_EventScript_GymEntrance"
     }
   ],
   "bg_events": [

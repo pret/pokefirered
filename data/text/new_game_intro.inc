@@ -17,7 +17,7 @@ gNameChoice_Gary::
     .string "GARY$"
 
 gNameChoice_Kaz::
-    .string "KAZ$"
+    .string "BLUE$"
 
 gNameChoice_Toru::
     .string "TORU$"
@@ -32,7 +32,7 @@ gNameChoice_Geki::
     .string "GEKI$"
 
 gNameChoice_Jak::
-    .string "JAK$"
+    .string "JACK$"
 
 gNameChoice_Janne::
     .string "JANNE$"
@@ -241,3 +241,8 @@ gOakSpeech_Text_LetsGo::
     .string "about to unfold!\p"
     .string "A world of dreams and adventures\n"
     .string "with POKéMON awaits! Let's go!$"
+
+gOakSpeech_Text_WantExpOnCatch::
+    .string "Oh! I almost forgot to ask!\p"
+    .string "Do you want to earn experience\n"
+    .string "when catching wild POKéMON?$"

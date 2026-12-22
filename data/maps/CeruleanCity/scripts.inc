@@ -42,9 +42,9 @@ CeruleanCity_EventScript_Rival::
 	waitmovement 0
 	msgbox CeruleanCity_Text_RivalIntro
 	setvar VAR_LAST_TALKED, LOCALID_CERULEAN_RIVAL
-	call_if_eq VAR_STARTER_MON, 2, CeruleanCity_EventScript_RivalSquirtle
-	call_if_eq VAR_STARTER_MON, 1, CeruleanCity_EventScript_RivalBulbasaur
-	call_if_eq VAR_STARTER_MON, 0, CeruleanCity_EventScript_RivalCharmander
+	call_if_eq VAR_STARTER_MON, 2, CeruleanCity_EventScript_EarlyRivalChoseWater
+	call_if_eq VAR_STARTER_MON, 1, CeruleanCity_EventScript_EarlyRivalChoseGrass
+	call_if_eq VAR_STARTER_MON, 0, CeruleanCity_EventScript_EarlyRivalChoseFire
 	famechecker FAMECHECKER_BILL, 0
 	msgbox CeruleanCity_Text_RivalPostBattle
 	closemessage
@@ -65,16 +65,59 @@ CeruleanCity_EventScript_Rival::
 	releaseall
 	end
 
+
+CeruleanCity_EventScript_EarlyRivalChoseWater::
+	call_if_eq VAR_STARTER_SET, 0, CeruleanCity_EventScript_RivalSquirtle
+	call_if_eq VAR_STARTER_SET, 1, CeruleanCity_EventScript_RivalTotodile
+	call_if_eq VAR_STARTER_SET, 2, CeruleanCity_EventScript_RivalMudkip
+	return
+
+CeruleanCity_EventScript_EarlyRivalChoseGrass::
+	call_if_eq VAR_STARTER_SET, 0, CeruleanCity_EventScript_RivalBulbasaur
+	call_if_eq VAR_STARTER_SET, 1, CeruleanCity_EventScript_RivalChikorita
+	call_if_eq VAR_STARTER_SET, 2, CeruleanCity_EventScript_RivalTreecko
+	return
+
+CeruleanCity_EventScript_EarlyRivalChoseFire::
+	call_if_eq VAR_STARTER_SET, 0, CeruleanCity_EventScript_RivalCharmander
+	call_if_eq VAR_STARTER_SET, 1, CeruleanCity_EventScript_RivalCyndaquil
+	call_if_eq VAR_STARTER_SET, 2, CeruleanCity_EventScript_RivalTorchic
+	return
+
 CeruleanCity_EventScript_RivalSquirtle::
-	trainerbattle_no_intro TRAINER_RIVAL_CERULEAN_SQUIRTLE, CeruleanCity_Text_RivalDefeat
+	trainerbattle_earlyrival TRAINER_RIVAL_CERULEAN_SQUIRTLE, 0, CeruleanCity_Text_RivalDefeat, CeruleanCity_Text_RivalVictory
+	return
+
+CeruleanCity_EventScript_RivalTotodile::
+	trainerbattle_earlyrival TRAINER_RIVAL_CERULEAN_TOTODILE, 0, CeruleanCity_Text_RivalDefeat, CeruleanCity_Text_RivalVictory
+	return
+
+CeruleanCity_EventScript_RivalMudkip::
+	trainerbattle_earlyrival TRAINER_RIVAL_CERULEAN_MUDKIP, 0, CeruleanCity_Text_RivalDefeat, CeruleanCity_Text_RivalVictory
 	return
 
 CeruleanCity_EventScript_RivalBulbasaur::
-	trainerbattle_no_intro TRAINER_RIVAL_CERULEAN_BULBASAUR, CeruleanCity_Text_RivalDefeat
+	trainerbattle_earlyrival TRAINER_RIVAL_CERULEAN_BULBASAUR, 0, CeruleanCity_Text_RivalDefeat, CeruleanCity_Text_RivalVictory
+	return
+
+CeruleanCity_EventScript_RivalChikorita::
+	trainerbattle_earlyrival TRAINER_RIVAL_CERULEAN_CHIKORITA, 0, CeruleanCity_Text_RivalDefeat, CeruleanCity_Text_RivalVictory
+	return
+
+CeruleanCity_EventScript_RivalTreecko::
+	trainerbattle_earlyrival TRAINER_RIVAL_CERULEAN_TREECKO, 0, CeruleanCity_Text_RivalDefeat, CeruleanCity_Text_RivalVictory
 	return
 
 CeruleanCity_EventScript_RivalCharmander::
-	trainerbattle_no_intro TRAINER_RIVAL_CERULEAN_CHARMANDER, CeruleanCity_Text_RivalDefeat
+	trainerbattle_earlyrival TRAINER_RIVAL_CERULEAN_CHARMANDER, 0, CeruleanCity_Text_RivalDefeat, CeruleanCity_Text_RivalVictory
+	return
+
+CeruleanCity_EventScript_RivalCyndaquil::
+	trainerbattle_earlyrival TRAINER_RIVAL_CERULEAN_CYNDAQUIL, 0, CeruleanCity_Text_RivalDefeat, CeruleanCity_Text_RivalVictory
+	return
+
+CeruleanCity_EventScript_RivalTorchic::
+	trainerbattle_earlyrival TRAINER_RIVAL_CERULEAN_TORCHIC, 0, CeruleanCity_Text_RivalDefeat, CeruleanCity_Text_RivalVictory
 	return
 
 CeruleanCity_EventScript_RivalStartExit::
@@ -356,3 +399,71 @@ CeruleanCity_EventScript_GymSign::
 	msgbox CeruleanCity_Text_GymSign
 	releaseall
 	end
+
+CeruleanCity_EventScript_Nick::
+	lock
+	faceplayer
+	goto_if_eq VAR_CERULEAN_NICK_INTRO_DONE, 1, .NickDoBattle
+	msgbox CeruleanCity_Text_NickIntro
+	setvar VAR_CERULEAN_NICK_INTRO_DONE, 1
+	goto .NickEnd
+.NickDoBattle:
+	msgbox CeruleanCity_Text_NickWantToBattle
+	trainerbattle_earlyrival TRAINER_NICK_CERULEAN, 0, CeruleanCity_Text_NickDefeat, CeruleanCity_Text_NickVictory
+	fadescreen FADE_TO_BLACK
+	removeobject LOCALID_CERULEAN_CHALLENGER_NICK
+	fadescreen FADE_FROM_BLACK
+	goto .NickEnd
+.NickEnd:
+	release
+	end
+
+CeruleanCity_EventScript_GymEntrance::
+	lock
+	applymovement LOCALID_CERULEAN_GYMKEEPER, CeruleanCity_Mov_GuardHalt
+	applymovement LOCALID_PLAYER, CeruleanCity_Mov_PlayerStepBack
+	msgbox CeruleanCity_Text_GymGateKeeper_Halt, MSGBOX_DEFAULT
+	delay 20
+	checkgympartylimit TRAINER_LEADER_MISTY
+	compare VAR_RESULT, 1
+	goto_if_eq CeruleanGymGateKeeperAllowEntry
+	// else block the player from entering
+	msgbox CeruleanCity_Text_GymGateKeeper_Deny, MSGBOX_DEFAULT
+	applymovement LOCALID_CERULEAN_GYMKEEPER, CeruleanCity_Mov_GuardReset
+	waitmovement LOCALID_CERULEAN_GYMKEEPER
+	release
+	end
+
+CeruleanCity_Mov_GuardFacePlayer::
+	faceplayer
+	step_end
+
+CeruleanGymGateKeeperAllowEntry::
+	msgbox CeruleanCity_Text_GymGateKeeper_Allow, MSGBOX_DEFAULT
+	applymovement LOCALID_CERULEAN_GYMKEEPER, CeruleanCity_Mov_GuardReset
+	waitmovement LOCALID_CERULEAN_GYMKEEPER
+	applymovement LOCALID_PLAYER, CeruleanCity_Mov_PlayerEnterGym
+	waitmovement LOCALID_PLAYER
+	release
+	end
+
+CeruleanCity_Mov_GuardHalt:
+    face_left
+    walk_left
+	face_down
+    step_end
+
+CeruleanCity_Mov_PlayerStepBack:
+    walk_down
+	face_up
+    step_end
+
+CeruleanCity_Mov_GuardReset::
+	face_right
+    walk_right
+	face_down
+	step_end
+
+CeruleanCity_Mov_PlayerEnterGym::
+	walk_up
+	step_end

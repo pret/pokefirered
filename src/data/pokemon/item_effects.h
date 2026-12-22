@@ -335,6 +335,11 @@ static const u8 sItemEffect_SitrusBerry[7] = {
     [6] = 30, // Amount of HP to recover
 };
 
+// Shared by the held items that also evolve certain species when used, such as Metal Coat.
+static const u8 sItemEffect_EvoHeldItem[6] = {
+    [4] = ITEM4_EVO_STONE,
+};
+
 const u8 *const gItemEffectTable[] =
 {
     [ITEM_POTION - ITEM_POTION]        = sItemEffect_Potion,
@@ -401,4 +406,10 @@ const u8 *const gItemEffectTable[] =
     [ITEM_LUM_BERRY - ITEM_POTION]     = sItemEffect_LumBerry,
     [ITEM_SITRUS_BERRY - ITEM_POTION]  = sItemEffect_SitrusBerry,
     [LAST_BERRY_INDEX - ITEM_POTION]   = NULL,
+    [ITEM_KINGS_ROCK - ITEM_POTION]    = sItemEffect_EvoHeldItem,
+    [ITEM_DEEP_SEA_TOOTH - ITEM_POTION] = sItemEffect_EvoHeldItem,
+    [ITEM_DEEP_SEA_SCALE - ITEM_POTION] = sItemEffect_EvoHeldItem,
+    [ITEM_METAL_COAT - ITEM_POTION]    = sItemEffect_EvoHeldItem,
+    [ITEM_DRAGON_SCALE - ITEM_POTION]  = sItemEffect_EvoHeldItem,
+    [ITEM_UP_GRADE - ITEM_POTION]      = sItemEffect_EvoHeldItem,
 };

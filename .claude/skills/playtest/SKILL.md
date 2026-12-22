@@ -24,11 +24,18 @@ The flow is a loop: check the state (`info`, `shot`), decide, give one command o
 chain, read why it stopped, decide again. Choose from what this run has shown you, not
 from a fixed plan or a previous run's team.
 
-The autopilot also makes some battle choices: switches, Potions, and which move a new one
-replaces. That suits routine battles. For the ones that matter, play the turns yourself with
-`fight MOVE 1`, `switch N` and `use ITEM N`. `fight MOVE TURNS` also stops when a new move is
-offered: answer with `learn SLOT`, or `press` and `shot` to decline. When a level-up move
-matters, fight that way, because a forgotten move is not easily recovered.
+Three rules are built into the tool. Do not work around them:
+
+- **Rival and gym leader battles are yours**, turn by turn (the Champion is the rival too).
+  `fight` only prints the state there; act with `fight MOVE`, `switch N` or `use ITEM N`. Each
+  call plays one turn and prints a short summary, which is enough to decide on: do not add
+  `info` or `shot`. The autopilot plays all other battles, including its own switches.
+- **Potions are rationed** in every battle: one per Pokemon, three in total, counting all HP
+  medicine. Needing more is a finding about the game's balance, so let the battle be lost.
+  LOG.md says when the autopilot wanted more; note it yourself for battles you play.
+- **You choose which move to forget.** `learn SLOT` or `learn none` answers the offer. The tool
+  only decides an easy swap: an attack of the same type as an old one, with more power after
+  accuracy, where neither has special mechanics (Bubble to Water Gun). It logs those.
 
 When extending `playtest.py`:
 - Add a command for a chore that keeps costing steps and that any player would do the same way.
@@ -79,7 +86,8 @@ When extending `playtest.py`:
 | Read a sign or object | stand beside it, `face DIR`, `talk` |
 | Get through dialogue | `talk`; it stops at choices and battles |
 | Go to another map | `travel MAP` or `travel MAP X,Y` (names as in `data/maps`) |
-| Battle | `fight` is the autopilot; `fight MOVE TURNS` to choose yourself |
+| Battle | `fight` is the autopilot; `fight MOVE [TURNS]` to choose yourself |
+| New move offered | `learn SLOT` or `learn none` |
 | Every trainer in an area | `clear MAP ...`, also for dungeons with several floors |
 | Flee, catch | `run`; `catch SPECIES NICKNAME`, or `hunt` and `throw` by hand |
 | Teach a TM or HM | `teach TM39 N SLOT`; `flash`; `travel` uses Cut and Flash itself |
@@ -148,15 +156,16 @@ When extending `playtest.py`:
 
 **Battles**
 - The autopilot (`fight`, `travel`, `clear`, `catch`, `train`) switches to a clearly better
-  matchup, drinks up to four Potions against trainers, flees hopeless wild battles and
-  picks which move a new one replaces. It judges by types, its own stats and the foe's
-  level and HP bar, never by hidden stats. Decisions land in LOG.md; to make them
-  yourself, see "Expected use" above.
+  matchup, drinks rationed Potions against trainers and flees hopeless wild battles. It
+  judges by types, its own stats and the foe's level and HP bar, never by hidden stats.
+  It hands back for a new move and for rivals and gym leaders (see "Expected use").
+- Against those, you also choose who replaces a fainted Pokemon, and whether to switch for
+  free before the next opponent comes out: `switch N`, or `fight MOVE` to stay in.
 - Between battles it cures poison and paralysis from the bag, and puts the lowest-level fit
   Pokemon in the lead, so the team shares experience.
 - `clear` finds trainers from the map data, and walks back to heal when the party is worn out.
   Trainers whose script does more than battle (Mt. Moon's fossil collector, gym leaders,
-  rivals) are not listed: use `talkto`, then `fight`.
+  rivals) are not listed: use `talkto`, then battle.
 - Pressing B during an evolution cancels it. The battle commands press A there.
 - The first rival battle and the old man use their own battle controllers. `fight`
   matches any function ending in `HandleInputChooseMove`; keep that suffix when
@@ -188,7 +197,7 @@ Work in short batches, with a `shot` at each choice:
 3. Pallet Town: `goto 12,1` triggers Oak. `talk` until control returns.
 4. Lab: `talkto 5` (Bulbasaur), `6` (Squirtle) or `7` (Charmander), `press A`, `talk`,
    then `press A`, `wait 60`, `type NAME`, or `press B` for no nickname; `talk`.
-5. `goto 6,8` triggers the rival. `talk`, then `fight`. Losing is survivable.
+5. `goto 6,8` triggers the rival. `talk`, then `fight MOVE` each turn. Losing is survivable.
 6. `travel ViridianCity_Mart`, `talk` for the parcel, `travel PalletTown_ProfessorOaksLab`,
    `talkto 4` for the Pokedex and five balls.
 
@@ -220,6 +229,8 @@ Play as a sensible person would, so that the result says something about the gam
 - Before each gym leader: `clear` the gym, `heal`, `milestone before-LEADER`. After winning:
   `snap LEADER-win`, `milestone badgeN`. Those include the party and Trainer Card screenshots.
   Add milestones at new towns and before long dungeons.
+- When a stretch is hard (a loss, several faints, Potions running out), log what made it so
+  and name the last .sav before it, so that the user can load it and judge for themselves.
 - Do not use `back` or an older save to undo a loss or a failed catch. Keep them for tool
   failures and say when you used them. Do not read hidden data (enemy party, IVs, hidden items).
 - Chain several commands per call and filter the output; allow calls up to 5 minutes, since a

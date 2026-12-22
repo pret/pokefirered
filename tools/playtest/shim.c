@@ -96,3 +96,11 @@ bool pt_load_state(struct mCore *core, const char *path)
         vf->close(vf);
     return ok;
 }
+
+#include <mgba/internal/arm/arm.h>
+
+// The program counter, to see where a hung game is looping.
+uint32_t pt_pc(struct mCore *core)
+{
+    return ((struct ARMCore *)core->cpu)->gprs[ARM_PC];
+}

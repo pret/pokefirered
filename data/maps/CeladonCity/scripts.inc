@@ -103,6 +103,7 @@ CeladonCity_EventScript_GameCornerSign::
 	end
 
 CeladonCity_EventScript_GymEntrance::
+	goto_if_set FLAG_DEFEATED_ERIKA, EventScript_ReleaseEnd
 	lock
 	applymovement LOCALID_CELADON_GYMKEEPER, CeladonCity_Mov_GuardHalt
 	applymovement LOCALID_PLAYER, CeladonCity_Mov_PlayerStepBack

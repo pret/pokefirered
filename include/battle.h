@@ -129,6 +129,22 @@ struct Trainer
 
 extern const struct Trainer gTrainers[];
 
+struct TrainerParty
+{
+    u8 partyFlags;
+    u8 partySize;
+    union TrainerMonPtr party;
+};
+
+struct RivalPartyVariants
+{
+    u16 trainerId;
+    struct TrainerParty johto;
+    struct TrainerParty hoenn;
+};
+
+extern const struct RivalPartyVariants gRivalPartyVariants[];
+
 struct ResourceFlags
 {
     u32 flags[4];

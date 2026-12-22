@@ -558,22 +558,54 @@ static u16 GetSumOfPlayerPartyLevel(u8 numMons)
     return sum;
 }
 
+// Gets the party a trainer battles with. This is the one in gTrainers, except
+// for the rival when the starters came from Johto or Hoenn.
+void GetTrainerParty(u16 trainerId, struct TrainerParty *trainerParty)
+{
+    const struct RivalPartyVariants *variants;
+    const struct TrainerParty *variant = NULL;
+
+    trainerParty->partyFlags = gTrainers[trainerId].partyFlags;
+    trainerParty->partySize = gTrainers[trainerId].partySize;
+    trainerParty->party = gTrainers[trainerId].party;
+
+    for (variants = gRivalPartyVariants; variants->trainerId != TRAINER_NONE; variants++)
+    {
+        if (variants->trainerId != trainerId)
+            continue;
+        switch (VarGet(VAR_STARTER_SET))
+        {
+        case 1:
+            variant = &variants->johto;
+            break;
+        case 2:
+            variant = &variants->hoenn;
+            break;
+        }
+        if (variant != NULL && variant->partySize != 0)
+            *trainerParty = *variant;
+        break;
+    }
+}
+
 static u8 GetSumOfEnemyPartyLevel(u16 opponentId, u8 numMons)
 {
     u8 i;
     u8 sum;
     u32 count = numMons;
+    struct TrainerParty trainerParty;
 
-    if (gTrainers[opponentId].partySize < count)
-        count = gTrainers[opponentId].partySize;
+    GetTrainerParty(opponentId, &trainerParty);
+    if (trainerParty.partySize < count)
+        count = trainerParty.partySize;
     sum = 0;
-    switch (gTrainers[opponentId].partyFlags)
+    switch (trainerParty.partyFlags)
     {
     case 0:
         {
             const struct TrainerMonNoItemDefaultMoves *party;
 
-            party = gTrainers[opponentId].party.NoItemDefaultMoves;
+            party = trainerParty.party.NoItemDefaultMoves;
             for (i = 0; i < count; ++i)
                 sum += party[i].lvl;
         }
@@ -582,7 +614,7 @@ static u8 GetSumOfEnemyPartyLevel(u16 opponentId, u8 numMons)
         {
             const struct TrainerMonNoItemCustomMoves *party;
 
-            party = gTrainers[opponentId].party.NoItemCustomMoves;
+            party = trainerParty.party.NoItemCustomMoves;
             for (i = 0; i < count; ++i)
                 sum += party[i].lvl;
         }
@@ -591,7 +623,7 @@ static u8 GetSumOfEnemyPartyLevel(u16 opponentId, u8 numMons)
         {
             const struct TrainerMonItemDefaultMoves *party;
 
-            party = gTrainers[opponentId].party.ItemDefaultMoves;
+            party = trainerParty.party.ItemDefaultMoves;
             for (i = 0; i < count; ++i)
                 sum += party[i].lvl;
         }
@@ -600,7 +632,7 @@ static u8 GetSumOfEnemyPartyLevel(u16 opponentId, u8 numMons)
         {
             const struct TrainerMonItemCustomMoves *party;
 
-            party = gTrainers[opponentId].party.ItemCustomMoves;
+            party = trainerParty.party.ItemCustomMoves;
             for (i = 0; i < count; ++i)
                 sum += party[i].lvl;
         }

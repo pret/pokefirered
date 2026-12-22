@@ -18,7 +18,113 @@ Format per entry:
 
 ## Open
 
-(none)
+## [BG-3] Game hard-freezes on Unown encounters in Pokémon Tower 3F–6F
+- Status: Open
+- Severity: High
+- Repro:
+  1. Load (local, gitignored) `playtests/2026-12-22-run2-cyndaquil/saves/tower2f.sav` (any save that can reach the Tower works).
+  2. Walk to Pokémon Tower 3F, 4F, 5F or 6F without a Repel.
+  3. Walk in the encounter area until a wild battle should start. Unown is in slot 6 (all four floors) and slot 10 (4F–6F), about 6% of encounters.
+- Expected / Actual: Expected: a wild Unown battle starts. Actual: the screen freezes with the map-name popup still up. Start does nothing, and input is no longer read. In one case the game later reset to the copyright screen. It happened three times across runs 2 and 3.
+- Suspected cause:
+  - Verified: `GenerateWildMon` (src/wild_encounter.c:226) handles Unown by computing `chamber = mapNum - MAP_NUM(MAP_SEVEN_ISLAND_TANOBY_RUINS_MONEAN_CHAMBER)` (line 237) and indexing `sUnownLetterSlots[chamber][slot]` (line 238). Outside the Tanoby chambers that index is out of bounds. The value read can be a letter Unown can never have, so the `do/while` in `GenerateUnownPersonalityByLetter` (line 243) never ends.
+  - Verified: sampling the program counter of the frozen game showed the CPU spinning in `GenerateUnownPersonalityByLetter`, `GetUnownLetterByPersonalityLoByte` and `Random`.
+  - Verified: Unown was added to `sPokemonTower3F–6F_FireRed` in src/data/wild_encounters.json by commit ec1051960 ("Revise Pokemon Tower and Power Plant").
+- Proposed fix:
+  - Data: remove Unown from the Tower tables, or move it to the Tanoby chambers.
+  - Code guard, so a future table edit can't reintroduce it: in `GenerateWildMon`, only use `sUnownLetterSlots` when the player is in a Tanoby chamber. Otherwise use `CreateMonWithNature`, or `GenerateUnownPersonalityByLetter(Random() % NUM_UNOWN_FORMS)`. Bounds-check `chamber` either way.
+  - Optional: have the encounter-table tooling (encounter-page.py) flag Unown outside Tanoby.
+- Added: 2026-12-22
+
+## [BG-4] Johto/Hoenn evolutions are always cancelled before the National Dex (incl. Johto/Hoenn starters)
+- Status: Open
+- Severity: High
+- Repro:
+  1. New game. At Oak's lab, pick JOHTO and take Cyndaquil (or any Johto or Hoenn starter).
+  2. Level it past 14.
+  3. Alternatively, level any wild Johto Pokémon past its evolution level: Sentret, Hoppip, Mareep, Marill, Spinarak, Ledyba, Golbat → Crobat, and so on.
+- Expected / Actual: Expected: Cyndaquil evolves into Quilava at 14. Actual: it never evolves. In run 2 it stayed Cyndaquil to L45, which crippled the starter for the whole run.
+- Suspected cause:
+  - Verified: src/evolution_scene.c:641 forces `EVOSTATE_CANCEL` whenever `!IsNationalPokedexEnabled() && tPostEvoSpecies > SPECIES_MEW`. The same check is at src/evolution_scene.c:1099 for the trade scene.
+  - Verified: about 34 evolutions available in the current wild pool hit this check, e.g. Chikorita, Cyndaquil, Totodile, Sentret, Hoppip/Skiploom, Mareep/Flaaffy, Marill, Golbat→Crobat, Eevee→Espeon/Umbreon (now stone evolutions), Onix→Steelix, Scyther→Scizor, Slowpoke→Slowking, Poliwhirl→Politoed.
+  - Related, hypothesis, not tested: `SpeciesToPokedexNum` (src/pokemon.c:5878) returns 0xFFFF for species above `KANTO_SPECIES_END` without the National Dex. Hoenn starters and their evolutions may not register in the Pokédex. src/pokemon.c:5166 has the same kind of gate on trade-item evolutions.
+- Proposed fix:
+  - Remove the auto-cancel blocks at evolution_scene.c:641 and :1099, or replace `> SPECIES_MEW` with a check against the dex that is actually enabled. Commit 123d79ec1 already widened `KANTO_DEX_COUNT` to Celebi.
+  - Because Hoenn starters are offered, gating on Johto alone still leaves Treecko, Torchic and Mudkip broken. Removing the block is the simplest fix.
+  - Review pokemon.c:5166 and :5878 at the same time.
+- Added: 2026-12-22
+
+## [BG-5] Rival uses Kanto-starter teams from Pokémon Tower onward when the player chose Johto/Hoenn
+- Status: Open
+- Severity: Med
+- Repro:
+  1. New game, JOHTO set, take Cyndaquil. The rival takes Totodile.
+  2. Beat the rival at Cerulean and S.S. Anne. His last Pokémon is Totodile, then Croconaw, which is correct.
+  3. Fight the rival at Pokémon Tower 2F, then at Silph Co. 7F.
+- Expected / Actual: Expected: Croconaw at the Tower and Feraligatr (or Croconaw) at Silph. Actual: **Wartortle L25** at the Tower and **Blastoise L40** at Silph, both observed in run 2.
+- Suspected cause:
+  - Verified: trainer_parties.h has Johto/Hoenn variants only for OaksLab, Route22Early, Cerulean and SsAnne. PokemonTower, Silph, Route22Late and Champion have only the Squirtle, Bulbasaur and Charmander parties.
+  - Verified: these scripts branch only on `VAR_STARTER_MON` and ignore `VAR_STARTER_SET`: data/maps/PokemonTower_2F/scripts.inc:31-33, data/maps/SilphCo_7F/scripts.inc:45-47, data/maps/Route22/scripts.inc:226-228, data/maps/PokemonLeague_ChampionsRoom/scripts.inc:10-12.
+- Tracking: this is the open "Remaining" item in AW-5. Adding the parties as new trainer IDs uses the last 30 IDs, so it is blocked on PF-15 (trainer-ID capacity).
+- Proposed fix: add Totodile/Chikorita/Cyndaquil/Mudkip/Treecko/Torchic parties for Tower, Silph, Route 22 (late) and Champion (first fight and rematch), with matching `TRAINER_*` constants, or choose the party at runtime per PF-15. Branch on `VAR_STARTER_SET` the way CeruleanCity and SSAnne_2F_Corridor already do. This depends on BG-4 if the rival's own evolved Johto/Hoenn starters are meant to match the player's experience.
+- Added: 2026-12-22
+
+## [BG-6] Gym gatekeeper party limit never triggers at Vermilion and Celadon (and likely Cerulean)
+- Status: Open
+- Severity: Med
+- Repro:
+  1. Get HM01 from the S.S. Anne captain. This is required to reach the Vermilion gym.
+  2. Walk to the Vermilion Gym door with 4 or more Pokémon in the party.
+  3. Same for Celadon (limit 4) with 5 or more Pokémon.
+- Expected / Actual: Expected: the gatekeeper stops you and asks you to deposit down to 3 (Vermilion) or 4 (Celadon). Actual: you walk straight in. This was observed at Vermilion in run 2 with 4 Pokémon. After that I kept to the limits voluntarily.
+- Suspected cause:
+  - Verified: the Vermilion trigger (data/maps/VermilionCity/map.json, coord event at 14,26) fires only when `VAR_MAP_SCENE_VERMILION_CITY == 0`. data/maps/SSAnne_CaptainsOffice/scripts.inc:21 sets that var to 1, then SSAnne_Exterior/scripts.inc:26 sets it to 2 and VermilionCity/scripts.inc:14 sets it to 3. You need the Captain's Cut before you can reach the gym, so the trigger can never fire.
+  - Verified: the Celadon trigger (data/maps/CeladonCity/map.json, coord event at 11,31) also keys on `VAR_MAP_SCENE_VERMILION_CITY == 0`, which looks like a copy-paste. By Celadon the var is 3.
+  - Verified in code, not observed in play: the Cerulean trigger (CeruleanCity/map.json, 31,22) keys on `VAR_MAP_SCENE_CERULEAN_CITY_RIVAL == 0`, and CeruleanCity/scripts.inc:56 sets that var to 1 after the rival battle. That battle normally comes before Misty. My parties were at 3 or fewer there, so I couldn't see it happen.
+  - Pewter's trigger, on `VAR_MAP_SCENE_PEWTER_CITY`, worked in run 2.
+  - Related: AW-6 (gym challenge rules; League Officials added in face3e4).
+- Proposed fix: give each gatekeeper trigger a var that nothing else writes. Either add one new var per city or a shared `VAR_GYM_GATE_*`, or use the trigger's own var-value pair and check the badge flag inside the script. Re-test all four gates: Pewter 2, Cerulean 3, Vermilion 3, Celadon 4.
+- Added: 2026-12-22
+
+## [BG-7] Fuchsia Mart sells Safari Balls for ₽0
+- Status: Open
+- Severity: Low
+- Repro:
+  1. Go to the Fuchsia City Mart.
+  2. Talk to the clerk and choose BUY.
+- Expected / Actual: Expected: Safari Ball with a non-zero price, or not stocked. Actual: the list shows "SAFARI BALL 0". I didn't buy any; whether they work at 1.5x outside the Safari Zone is a hypothesis.
+- Suspected cause:
+  - Verified: data/maps/FuchsiaCity_Mart/scripts.inc:28 adds `ITEM_SAFARI_BALL`. This came in with be89eac6b "Tweak Mart offerings".
+  - Verified: src/data/items.json:86 gives Safari Ball `"price": 0`, the vanilla value, because it was never meant to be sold.
+- Proposed fix: set a price, for example on par with Net Ball at 1000, or remove it from the Mart list if it was added by mistake. If kept, decide how it should behave outside the Safari Zone.
+- Added: 2026-12-22
+
+## [BG-8] Game reset to the intro in the middle of a trainer battle (not reproduced)
+- Status: Open (needs repro)
+- Severity: High (if real)
+- Repro (only seen once):
+  1. Load (local, gitignored) `playtests/2026-12-22-run3-squirtle/saves/cerulean.sav`. This is the run 3 save just before the Cerulean rival, though from the replay rather than the crashing attempt.
+  2. Walk north to trigger the rival. Team: Wartortle L23, Aipom L20, Machop L9.
+  3. In the crashing attempt, Aipom led and used Scratch against the rival's Pidgeotto L17 for about 4 turns.
+- Expected / Actual: Expected: the battle continues. Actual: the game returned to the GAME FREAK intro (`CB2_Intro`), with `gBattleOutcome` 0 and the party data in RAM from before. The same matchup on the replay did not crash.
+- Suspected cause: hypothesis only.
+  - It may share a root cause with BG-9 (enemy party data corruption after the AI uses an item).
+  - It could also be an emulator/harness artifact.
+  - The battle-related dev changes I reviewed (move split, Thick Fat, Aipom Stick/Thick Club, expOnCatch fields added at the end of `BattleScripting`) don't show an obvious fault.
+- Proposed fix: replay the battle several times from the save with mGBA logging on, using the new `pt_pc` probe in tools/playtest/shim.c. Save a state every turn so the frame before the reset can be inspected. Close the ticket if it doesn't reproduce after about 10 tries.
+- Added: 2026-12-22
+
+## [BG-9] Foe name shows as "Bad EGG" after a trainer uses a healing item (not reproduced)
+- Status: Open (needs repro)
+- Severity: Med
+- Repro (only seen once):
+  1. Load (local, gitignored) `playtests/2026-12-21-run1-bulbasaur/saves/before-Surge.sav`.
+  2. Fight Lt. Surge with Nidoqueen leading.
+  3. Wait for Surge to use a Super Potion on Flaaffy while it's at low HP and not yet poisoned.
+- Expected / Actual: Expected: "Foe FLAAFFY used TACKLE!". Actual: every later message read "Foe Bad EGG …", for example "NIDOQUEEN's POISON POINT poisoned Foe Bad EGG!". The HP box still said FLAAFFY. A replay where Surge used Super Potion and then Full Heal on a poisoned Flaaffy didn't show it, and Erika's, Koga's and Sabrina's Hyper Potions never showed it either.
+- Suspected cause: hypothesis. Battle message names come from `GetMonData(…, MON_DATA_NICKNAME)` on gEnemyParty. "Bad EGG" means that mon's box checksum failed, so something wrote to gEnemyParty[n] without recomputing the checksum around the AI item use. No dev change I reviewed touches that path, so this may be a vanilla timing issue made visible by the new AI items.
+- Proposed fix: reproduce first, then add a debug check of the enemy mon's checksum after the AI's item use (`HandleAction_UseItem` / opponent `SetMonData`).
+- Added: 2026-12-22
 
 ## Closed
 

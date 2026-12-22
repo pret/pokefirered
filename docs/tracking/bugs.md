@@ -42,7 +42,7 @@ Format per entry:
 - Last updated: 2026-12-22
 
 ## [BG-4] Johto/Hoenn evolutions are always cancelled before the National Dex (incl. Johto/Hoenn starters)
-- Status: Open
+- Status: Needs testing
 - Severity: High
 - Repro:
   1. New game. At Oak's lab, pick JOHTO and take Cyndaquil (or any Johto or Hoenn starter).
@@ -57,7 +57,16 @@ Format per entry:
   - Remove the auto-cancel blocks at evolution_scene.c:641 and :1099, or replace `> SPECIES_MEW` with a check against the dex that is actually enabled. Commit 123d79ec1 already widened `KANTO_DEX_COUNT` to Celebi.
   - Because Hoenn starters are offered, gating on Johto alone still leaves Treecko, Torchic and Mudkip broken. Removing the block is the simplest fix.
   - Review pokemon.c:5166 and :5878 at the same time.
+- Fix (commit c12f89c1d, branch `bug/national-dex-evolutions-broken`): evolutions no longer check the National Dex. The National Dex itself still unlocks after the League; enabling it from the start was rejected because it blocks the first Elite Four visit (data/maps/IndigoPlateau_PokemonCenter_1F/scripts.inc:8) and opens the Sevii post-game early.
+  - src/evolution_scene.c: removed the auto-cancel blocks from `Task_EvolutionScene` and `Task_TradeEvolutionScene`.
+  - src/party_menu.c: removed `MonCanEvolve`. It let Johto stone evolutions through to the scene, which cancelled them after the stone was spent.
+  - src/pokemon.c:5874: `SpeciesToPokedexNum` always returns the national number, so the summary screen and Hall of Fame no longer show "???" above 151.
+  - Verified, same inputs before and after the fix, without the National Dex: Rare Candy on Cyndaquil L38 (existing run 2 save) and Treecko L17 gave no evolution before, Quilava and Grovyle after. Moon Stone on Eevee was spent with no evolution before, Umbreon after. Cyndaquil's summary number was "???" before, 155 after.
+  - Verified in code: seen/caught flags were never gated, so the "may not register" hypothesis above is wrong. Hoenn species stay hidden in the Pokédex list until the National Dex; accepted for now.
+  - Not tested: evolution after a battle, the trade scene and the Hall of Fame screen. No evolution uses a trade method since 5bf7cadf8, so the trade scene and the check at src/pokemon.c:5166 (left as is) are unreachable.
+  - Left: close once confirmed in an end-to-end playtest.
 - Added: 2026-12-22
+- Last updated: 2026-12-22
 
 ## [BG-5] Rival uses Kanto-starter teams from Pokémon Tower onward when the player chose Johto/Hoenn
 - Status: Open
@@ -129,6 +138,39 @@ Format per entry:
 - Expected / Actual: Expected: "Foe FLAAFFY used TACKLE!". Actual: every later message read "Foe Bad EGG …", for example "NIDOQUEEN's POISON POINT poisoned Foe Bad EGG!". The HP box still said FLAAFFY. A replay where Surge used Super Potion and then Full Heal on a poisoned Flaaffy didn't show it, and Erika's, Koga's and Sabrina's Hyper Potions never showed it either.
 - Suspected cause: hypothesis. Battle message names come from `GetMonData(…, MON_DATA_NICKNAME)` on gEnemyParty. "Bad EGG" means that mon's box checksum failed, so something wrote to gEnemyParty[n] without recomputing the checksum around the AI item use. No dev change I reviewed touches that path, so this may be a vanilla timing issue made visible by the new AI items.
 - Proposed fix: reproduce first, then add a debug check of the enemy mon's checksum after the AI's item use (`HandleAction_UseItem` / opponent `SetMonData`).
+- Added: 2026-12-22
+
+## [BG-10] Held-item evolutions can't be triggered (King's Rock, Metal Coat, Dragon Scale, Up-Grade, Deep Sea items)
+- Status: Open
+- Severity: Med
+- Repro (from code, not observed in play):
+  1. Get a King's Rock and a Poliwhirl.
+  2. In the bag, choose USE on the King's Rock.
+- Expected / Actual: Expected: pick Poliwhirl and it evolves into Politoed. Actual: Oak's "this isn't the time to use that" message.
+- Suspected cause:
+  - Verified in code: commit 5bf7cadf8 changed these from trade evolutions to `EVO_ITEM` in src/data/pokemon/evolution.h, but the items were not made usable. In src/data/items.json all six are still `ITEM_TYPE_BAG_MENU` with `FieldUseFunc_OakStopsYou`.
+  - Verified in code: they have no entry in `gItemEffectTable` (src/data/pokemon/item_effects.h), and `IS_POKEMON_ITEM` (include/constants/items.h:462) stops at the last berry, below these item IDs.
+  - Affected: Politoed, Slowking, Steelix, Scizor, Kingdra, Porygon2, Huntail, Gorebyss.
+- Proposed fix:
+  - Set the six items to `ITEM_TYPE_PARTY_MENU` with `FieldUseFunc_EvoItem`, like the Sun Stone.
+  - Give them an `ITEM4_EVO_STONE` effect. `gItemEffectTable` is indexed by `item - ITEM_POTION`, so either extend it and `IS_POKEMON_ITEM` or special-case these items. Check every user of both, including the battle AI.
+  - Check that they still work as held items.
+- Added: 2026-12-22
+
+## [BG-11] Pokédex rewards broken since KANTO_DEX_COUNT became 251 (Oak's rating, diploma, Trainer Card star)
+- Status: Open
+- Severity: Low
+- Repro (from code, not observed in play):
+  1. Catch between 150 and 249 species with national numbers up to 251.
+  2. Ask Prof. Oak to rate the Pokédex.
+- Expected / Actual: Expected: a rating that matches the count. Actual: the "fewer than 10" text.
+- Suspected cause:
+  - Verified in code: commit 123d79ec1 set `KANTO_DEX_COUNT` to `NATIONAL_DEX_CELEBI` (include/constants/pokedex.h:425). `GetProfOaksRatingMessageByCount` (src/prof_pc.c) has tiers only up to 150, then checks for exactly 250 or 251. Everything between falls through to `PokedexRating_Text_LessThan10` (src/prof_pc.c:103).
+  - Verified in code: at exactly 250 it still exempts only Mew.
+  - Verified in code: `HasAllKantoMons` (src/pokedex.c:110) now needs numbers 1-250, including Mew, Lugia and Ho-Oh. It gates the Celadon diploma (data/maps/CeladonCity_Condominiums_3F/scripts.inc:19) and a Trainer Card star (src/trainer_card.c:850).
+- Proposed fix: decide first whether these rewards should cover 151 or 251 species.
+  - 151: use a separate constant for them and leave `KANTO_DEX_COUNT` for the Pokédex display.
+  - 251: add rating tiers from 150 to 250 and exclude the unobtainable mythicals.
 - Added: 2026-12-22
 
 ## Closed

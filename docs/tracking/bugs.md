@@ -37,7 +37,7 @@ Format per entry:
 - Fix (commit c9a6a5cab, branch `bug/unown-crash-encounter`): Unown stays in the Tower. New `ChooseUnownLetter` (src/wild_encounter.c:243) uses `sUnownLetterSlots` only inside the seven Tanoby chambers (map group and number both checked) and returns `Random() % NUM_UNOWN_FORMS` everywhere else. Encounter tables unchanged.
   - Verified, in temporary builds with every Tower 4F slot set to Unown: the old code froze in 2 of 4 encounters; the fixed code started 25 of 25 battles.
   - Verified, with a temporary self-test: all 7 chambers x 12 slots still give their table letter, and all 28 letters appear in the Tower.
-  - Left: user confirmation in normal play. The optional encounter-page.py check was not done.
+  - Left: close once confirmed fixed in an end-to-end playtest. The optional encounter-page.py check was not done.
 - Added: 2026-12-22
 - Last updated: 2026-12-22
 

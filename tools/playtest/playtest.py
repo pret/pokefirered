@@ -187,6 +187,8 @@ class Game:
         self.leader_class = int(re.search(r'#define TRAINER_CLASS_LEADER\s+(\d+)', open(os.path.join(ROOT, 'include/constants/trainers.h')).read())[1])
         self.key_classes = {int(m[1]) for m in re.finditer(r'#define TRAINER_CLASS_(?:%s)\s+(\d+)' % '|'.join(KEY_CLASSES),
                                                            open(os.path.join(ROOT, 'include/constants/trainers.h')).read())}
+        # The system flags follow the trainer flags, so they move with the number of trainers.
+        self.sys_flags = 0x500 + int(re.search(r'#define MAX_TRAINERS_COUNT\s+(\d+)', open(os.path.join(ROOT, 'include/constants/opponents.h')).read())[1])
         # Builds with a physical/special split store it in each move; otherwise the type decides.
         self.split = bool(re.search(r'struct BattleMove\s*\{[^}]*\bsplit;', open(os.path.join(ROOT, 'include/pokemon.h')).read()))
         self.lost = False  # whether the last battle was lost
@@ -1086,13 +1088,13 @@ class Game:
             joined = [self.get('BxxxiBB', base, i * 12) for i in range(n)]
         # Standing objects block the way, unless a story flag has removed them.
         save = self.get('I', 'gSaveBlock1Ptr')
-        flags, blocked = self.mem(save + 0xEE0, 0x120), set()
+        blocked = set()
         loaded = {raw[8]: (x, y) for _, raw, x, y in self.objects()
                   if (raw[10], raw[9]) == ids and not raw[2] & 1 and not raw[1] & 0x20} if live else {}
         for i in range(count):
             raw = self.mem(save + 0x8E0 if live else objects, 24, i * 24)
             x, y, flag = *struct.unpack_from('<hh', raw, 4), struct.unpack_from('<H', raw, 20)[0]
-            hidden = flag and flags[flag // 8] >> flag % 8 & 1
+            hidden = flag and self.flag(flag)
             stands = raw[9] <= 1 or 7 <= raw[9] <= 0x18
             if raw[2] != 0xFF and raw[0] not in loaded and not hidden and stands:
                 if self.gfx.get(raw[1]) != 'CUT_TREE' or not self.can_cut():
@@ -1280,7 +1282,7 @@ class Game:
                 if visits[self.map_id()] > 3:  # bouncing between floors: doors that the script keeps locked
                     avoid.update({src, (src[0], src[1] + DIRS[d][1], src[2] + DIRS[d][2])})
                     visits.clear()
-                if self.get('B', 'gMapHeader', 0x15) == 1 and not self.flag(0x806) and any(148 in self.mon(i)['moves'] for i in range(len(self.party()))):
+                if self.get('B', 'gMapHeader', 0x15) == 1 and not self.flag(self.sys_flags + 6) and any(148 in self.mon(i)['moves'] for i in range(len(self.party()))):
                     self.flash()
             elif why and (not self.interrupted() or not self.fought and (self.map_id(), *self.player()[:2]) in scripts):
                 # The same script twice in one place means that it is turning us back.
@@ -2230,10 +2232,10 @@ class Game:
                 break
             self.tap('B')
             self.run(60)
-        print('used Flash' if self.flag(0x806) else 'Flash did nothing here')
+        print('used Flash' if self.flag(self.sys_flags + 6) else 'Flash did nothing here')
 
     def can_cut(self):
-        return self.flag(0x821) and any(CUT in self.mon(i)['moves'] for i in range(len(self.party())))
+        return self.flag(self.sys_flags + 0x21) and any(CUT in self.mon(i)['moves'] for i in range(len(self.party())))
 
     def cut_ahead(self, d):
         x, y = self.player()[:2]

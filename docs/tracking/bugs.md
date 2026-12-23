@@ -166,8 +166,8 @@ Format per entry:
 - Fix (commit 6d210f913, branch `bug/held-item-evolutions`): the six items now work like evolution stones.
   - src/data/items.json: all six are `ITEM_TYPE_PARTY_MENU` with `FieldUseFunc_EvoItem`. Hold effects unchanged.
   - src/data/pokemon/item_effects.h: `gItemEffectTable` extended to `ITEM_UP_GRADE`; the six items share `sItemEffect_EvoHeldItem`. Other held items in that range are NULL (no effect).
-  - include/constants/items.h: `IS_POKEMON_ITEM` now ends at `ITEM_UP_GRADE`.
-  - Verified in play, without the National Dex: none of the eight evolved before the fix; all eight evolve after it and one item is spent. Metal Coat on Cyndaquil has no effect and is not spent. The party screen shows "No use." for Pokémon that can't evolve with it. GIVE still works (Metal Coat on Cyndaquil).
+  - include/constants/items.h: `IS_POKEMON_ITEM` now ends at `ITEM_UP_GRADE`, named `LAST_POKEMON_ITEM` (commit 3e7928f66). A `STATIC_ASSERT` after `gItemEffectTable` fails the build if the two disagree (verified by moving the limit).
+  - Verified in play, without the National Dex: before the fix, six of the eight did not evolve (Politoed and Slowking were not tried; the code gave them the same cause); all eight evolve after it and one item is spent. Metal Coat on Cyndaquil has no effect and is not spent. The party screen shows "No use." for Pokémon that can't evolve with it. GIVE still works (Metal Coat on Cyndaquil).
   - Not tested: hold effects in battle (that code and data are unchanged).
   - Verified in data: before the post-game, only Up-Grade can be obtained (held by wild Porygon, Route 10). King's Rock, Metal Coat, Dragon Scale and another Up-Grade are item balls on Five to Seven Island. The Deep Sea items and Clamperl can't be obtained. Moving them earlier is a separate balance decision.
   - Left: close once confirmed in an end-to-end playtest.

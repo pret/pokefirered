@@ -2906,11 +2906,12 @@ static const struct TrainerMonNoItemCustomMoves sParty_JugglerEdward[] = {
     },
 };
 
-static const struct TrainerMonNoItemDefaultMoves sParty_JugglerKayden[] = {
+static const struct TrainerMonNoItemCustomMoves sParty_JugglerKayden[] = {
     {
         .iv = 0,
         .lvl = 41,
-        .species = SPECIES_ALAKAZAM,
+        .species = SPECIES_UMBREON,
+        .moves = {MOVE_CONFUSE_RAY, MOVE_FAINT_ATTACK, MOVE_SAND_ATTACK, MOVE_QUICK_ATTACK},
     },
 };
 
@@ -4374,12 +4375,16 @@ static const struct TrainerMonNoItemDefaultMoves sParty_TeamRocketGrunt18[] = {
     },
 };
 
-static const struct TrainerMonNoItemCustomMoves sParty_TeamRocketGrunt19[] = {
+static const struct TrainerMonNoItemDefaultMoves sParty_TeamRocketGrunt19[] = {
+    {
+        .iv = 0,
+        .lvl = 32,
+        .species = SPECIES_RATICATE,
+    },
     {
         .iv = 0,
         .lvl = 33,
-        .species = SPECIES_HOUNDOOM,
-        .moves = {MOVE_EMBER, MOVE_BITE, MOVE_SMOG, MOVE_ROAR},
+        .species = SPECIES_SNEASEL,
     },
 };
 
@@ -4396,16 +4401,13 @@ static const struct TrainerMonNoItemDefaultMoves sParty_TeamRocketGrunt20[] = {
     },
 };
 
-static const struct TrainerMonNoItemDefaultMoves sParty_TeamRocketGrunt21[] = {
-    {
-        .iv = 0,
-        .lvl = 32,
-        .species = SPECIES_RATICATE,
-    },
+// TODO this coud be an Admin, map to PokemonTower_7F_EventScript_Grunt3
+static const struct TrainerMonNoItemCustomMoves sParty_TeamRocketGrunt21[] = {
     {
         .iv = 0,
         .lvl = 33,
-        .species = SPECIES_SNEASEL,
+        .species = SPECIES_HOUNDOOM,
+        .moves = {MOVE_EMBER, MOVE_BITE, MOVE_SMOG, MOVE_HOWL},
     },
 };
 

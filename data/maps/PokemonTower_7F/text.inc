@@ -1,6 +1,7 @@
 PokemonTower_7F_Text_Grunt1Intro::
-    .string "What do you want?\n"
-    .string "Why are you here?$"
+    .string "What do you want, kid?\n"
+    .string "Don't worry about what we\p"
+    .string "are doing here!$"
 
 PokemonTower_7F_Text_Grunt1Defeat::
     .string "I give up!$"
@@ -26,7 +27,7 @@ PokemonTower_7F_Text_Grunt2PostBattle::
     .string "You stay out of our business!$"
 
 PokemonTower_7F_Text_Grunt3Intro::
-    .string "You're not saving anyone, kid!$"
+    .string "You're that bastard from earlier!$"
 
 PokemonTower_7F_Text_Grunt3Defeat::
     .string "Don't fight us ROCKETS!$"

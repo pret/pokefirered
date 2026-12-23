@@ -39,7 +39,7 @@ Format per entry:
 - Added: 2026-09-11
 
 ## [PF-6] Hard Mode option
-- Objective: Toggleable mode: no items in battle, Set battle style only, no XP from captures, level caps on gym leaders.
+- Objective: Toggleable mode: no items in battle, Set battle style only, no XP from captures (the setting can't be turned on), level caps on gym leaders (level of that leader's strongest mon).
 - Priority: Med
 - Dependencies: AW-4 (XP on capture already exists as opt-in `FLAG_SYS_EXP_ON_CATCH`; Hard Mode should force it off and lock the GBA Kid toggle). AW-6 (gym challenge rules: the party-size limit already exists; level caps should layer onto the same gym-battle hook).
 - Added: 2026-09-11

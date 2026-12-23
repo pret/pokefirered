@@ -34,7 +34,7 @@ Format per entry:
   - Data: remove Unown from the Tower tables, or move it to the Tanoby chambers.
   - Code guard, so a future table edit can't reintroduce it: in `GenerateWildMon`, only use `sUnownLetterSlots` when the player is in a Tanoby chamber. Otherwise use `CreateMonWithNature`, or `GenerateUnownPersonalityByLetter(Random() % NUM_UNOWN_FORMS)`. Bounds-check `chamber` either way.
   - Optional: have the encounter-table tooling (encounter-page.py) flag Unown outside Tanoby.
-- Fix (commit c9a6a5cab, branch `bug/unown-crash-encounter`): Unown stays in the Tower. New `ChooseUnownLetter` (src/wild_encounter.c:243) uses `sUnownLetterSlots` only inside the seven Tanoby chambers (map group and number both checked) and returns `Random() % NUM_UNOWN_FORMS` everywhere else. Encounter tables unchanged.
+- Fix (commit c9a6a5cab, branch `bug/unown-crash-encounter`, PR 6 merged into dev at 277529dca): Unown stays in the Tower. New `ChooseUnownLetter` (src/wild_encounter.c:243) uses `sUnownLetterSlots` only inside the seven Tanoby chambers (map group and number both checked) and returns `Random() % NUM_UNOWN_FORMS` everywhere else. Encounter tables unchanged.
   - Verified, in temporary builds with every Tower 4F slot set to Unown: the old code froze in 2 of 4 encounters; the fixed code started 25 of 25 battles.
   - Verified, with a temporary self-test: all 7 chambers x 12 slots still give their table letter, and all 28 letters appear in the Tower.
   - Left: close once confirmed fixed in an end-to-end playtest. The optional encounter-page.py check was not done.
@@ -57,7 +57,7 @@ Format per entry:
   - Remove the auto-cancel blocks at evolution_scene.c:641 and :1099, or replace `> SPECIES_MEW` with a check against the dex that is actually enabled. Commit 123d79ec1 already widened `KANTO_DEX_COUNT` to Celebi.
   - Because Hoenn starters are offered, gating on Johto alone still leaves Treecko, Torchic and Mudkip broken. Removing the block is the simplest fix.
   - Review pokemon.c:5166 and :5878 at the same time.
-- Fix (commit c12f89c1d, branch `bug/national-dex-evolutions-broken`): evolutions no longer check the National Dex. The National Dex itself still unlocks after the League; enabling it from the start was rejected because it blocks the first Elite Four visit (data/maps/IndigoPlateau_PokemonCenter_1F/scripts.inc:8) and opens the Sevii post-game early.
+- Fix (commit c12f89c1d, branch `bug/national-dex-evolutions-broken`, PR 7 merged into dev at 251c7c03c): evolutions no longer check the National Dex. The National Dex itself still unlocks after the League; enabling it from the start was rejected because it blocks the first Elite Four visit (data/maps/IndigoPlateau_PokemonCenter_1F/scripts.inc:8) and opens the Sevii post-game early.
   - src/evolution_scene.c: removed the auto-cancel blocks from `Task_EvolutionScene` and `Task_TradeEvolutionScene`.
   - src/party_menu.c: removed `MonCanEvolve`. It let Johto stone evolutions through to the scene, which cancelled them after the stone was spent.
   - src/pokemon.c:5874: `SpeciesToPokedexNum` always returns the national number, so the summary screen and Hall of Fame no longer show "???" above 151.
@@ -78,9 +78,9 @@ Format per entry:
 - Expected / Actual: Expected: Croconaw at the Tower and Feraligatr (or Croconaw) at Silph. Actual: **Wartortle L25** at the Tower and **Blastoise L40** at Silph, both observed in run 2.
 - Suspected cause:
   - Verified: trainer_parties.h has Johto/Hoenn variants only for OaksLab, Route22Early, Cerulean and SsAnne. PokemonTower, Silph, Route22Late and Champion have only the Squirtle, Bulbasaur and Charmander parties.
-  - Verified: these scripts branch only on `VAR_STARTER_MON` and ignore `VAR_STARTER_SET`: data/maps/PokemonTower_2F/scripts.inc:31-33, data/maps/SilphCo_7F/scripts.inc:45-47, data/maps/Route22/scripts.inc:226-228, data/maps/PokemonLeague_ChampionsRoom/scripts.inc:10-12.
+  - Verified: these scripts branch only on `VAR_STARTER_MON` and ignore `VAR_STARTER_SET`: data/maps/PokemonTower_2F/scripts.inc:31-33, data/maps/SilphCo_7F/scripts.inc:45-47, data/maps/Route22/scripts.inc:184-186, data/maps/PokemonLeague_ChampionsRoom/scripts.inc:104-106 (first battle) and :110-112 (rematch).
 - Tracking: this is the open "Remaining" item in AW-5. No longer blocked: AW-10 (commit 5f02b6b29) added the runtime party lookup, so no new trainer IDs or script branches are needed.
-- Proposed fix: add Totodile/Chikorita/Cyndaquil/Mudkip/Treecko/Torchic parties for Tower, Silph, Route 22 (late) and Champion (first fight and rematch) to trainer_parties.h, and one entry per battle and starter type to `gRivalPartyVariants` (src/data/rival_parties.h). This depends on BG-4 if the rival's own evolved Johto/Hoenn starters are meant to match the player's experience.
+- Proposed fix: add Totodile/Chikorita/Cyndaquil/Mudkip/Treecko/Torchic parties for Tower, Silph, Route 22 (late) and Champion (first fight and rematch) to trainer_parties.h, and one entry per battle and starter type to `gRivalPartyVariants` (src/data/rival_parties.h). The BG-4 evolution fix is merged, so nothing blocks this.
 - Added: 2026-12-22
 
 ## [BG-6] Gym gatekeeper party limit never triggers at Vermilion and Celadon (and likely Cerulean)
@@ -99,7 +99,7 @@ Format per entry:
   - Correction, verified: Cut is not needed to reach Lt. Surge. Commit 662238d4b removed Vermilion's only Cut tree (19,24). On a save from before the S.S. Anne, with no Cut in the party, the player walked to the gym and the gatekeeper worked. Surge before the S.S. Anne is intended (user decision, 2026-12-22).
   - Verified in code: the Vermilion and Cerulean triggers also never check the leader, so beating Surge before the S.S. Anne, or Misty before the rival, leaves the gatekeeper stopping you after the win.
   - Related: AW-6 (gym challenge rules; League Officials added in face3e4).
-- Fix (commit 42d86d0b9, branch `bug/gym-gatekeeper-party-limit`): all four triggers now use `VAR_TEMP_2 == 0`, as the gym exit blockers do, and each `*_EventScript_GymEntrance` starts with `goto_if_set FLAG_DEFEATED_<LEADER>, EventScript_ReleaseEnd`. No new save data.
+- Fix (commit 42d86d0b9, branch `bug/gym-gatekeeper-party-limit`, PR 8 merged into dev at b7115f4e4): all four triggers now use `VAR_TEMP_2 == 0`, as the gym exit blockers do, and each `*_EventScript_GymEntrance` starts with `goto_if_set FLAG_DEFEATED_<LEADER>, EventScript_ReleaseEnd`. No new save data.
   - Related fix (commit f86f2135a): removed the three remaining Cut trees in Celadon Gym. They walled off Erika while the exit blocker kept the player inside, so entering without Cut trapped the player.
   - Verified in play: after beating each leader, all four gatekeepers let the player back in without stopping them. With the leader unbeaten, Vermilion refused a party of 4 and admitted 3, and Cerulean admitted 3. Erika can be reached without Cut on a fresh entry.
   - Verified with a temporary build without the flag check, on saves with the story vars already advanced: all four gatekeepers fired.

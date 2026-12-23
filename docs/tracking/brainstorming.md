@@ -62,17 +62,19 @@ Format per entry:
 
 ## [BR-4] Wild encounter table expansion — continue past early game
 - Concept: Continue expanding wild encounter tables to mix in Johto species and raise overall diversity per area. Related to AW-7 (early-game rebalance).
-- Maturity: Forming (in progress, paused)
-- Code state (current working tree vs vanilla `src/data/wild_encounters.json` at origin/master 4f5fe2a, FireRed tables):
-  - Touched (land only), 27 tables, typically 3-5 → 8-12 species including 1-6 Johto: Route 1, 2, 22, Viridian Forest, Route 3, Mt Moon 1F/B1F/B2F, Route 4, 24, 25, 5, 6, 7, 8, 9, 10, 11, Diglett's Cave B1F, Rock Tunnel 1F/B1F, Power Plant, Pokémon Tower 3F-7F. This is further along than "stopped near Vermilion": the encounter-tables branch commits cover "through Celadon" plus Tower/Power Plant.
+- Maturity: Forming (in progress)
+- Code state (dev at 8f19d8e36 vs vanilla `src/data/wild_encounters.json` at origin/master 4f5fe2a, FireRed tables):
+  - Touched (land only), 36 tables, typically 3-6 → 8-12 species including 1-7 Johto: Route 1-11, 22, 24, 25, Viridian Forest, Mt Moon 1F/B1F/B2F, Diglett's Cave B1F, Rock Tunnel 1F/B1F, Power Plant, Pokémon Tower 3F-7F, and since 519942484 (PR 4) Route 12-18 and 21 North/South.
+  - Levels of the newest tables: Route 12 L19-26, Route 13 L23-27, Route 14-15 L24-28, Route 16 L18-22, Route 17 L23-27, Route 18 L24-29, Route 21 L28-31 (vanilla: L22-30 on 12-15, L18-25 on 16, L20-29 on 17-18, L17-28 on 21). Not balance-tested.
   - Light pass only: Pokémon Tower 3F-7F went 3 → 5 species each (+2 Johto ghosts/darks). Power Plant species expanded but levels left at vanilla 22-35.
-  - Untouched — land: Route 12-18, 21, 23, Safari Zone (all 4), Seafoam Islands, Pokémon Mansion, Victory Road, Cerulean Cave, Mt Ember, all Sevii Islands.
-  - Untouched — water / fishing / rock smash: every table in the game, including already-revised early areas (Route 4/24/25, Cerulean, Vermilion, Route 11/12).
+  - Untouched — land: Route 23, Safari Zone (all 4), Seafoam Islands, Pokémon Mansion, Victory Road, Cerulean Cave, Mt Ember, all Sevii Islands.
+  - Untouched — water / fishing / rock smash: every table on dev, including already-revised areas. A surfing pass over 20 Kanto tables is in progress, uncommitted, in the `encounter-tables-phase2` worktree.
   - LeafGreen: only `sRoute5_LeafGreen` differs from vanilla. Every other LG table is vanilla.
-- Concrete starting point: `sRoute12_FireRed` land (vanilla 4 species, L22-30), then Route 13 → 14 → 15 → 16/17/18 → Safari Zone. That follows story order after the Poké Flute. Then a separate water/fishing backfill pass starting at Vermilion (Old Rod), since early-game fishing is still vanilla.
-- Open questions: Should the Route 12+ level bands (vanilla L22-30) be re-tuned to the revised curve (Route 7/8 now top out at L19-21)? Use BR-5 data. Do LeafGreen tables matter (FR-only build?), and if not, should the stray LG Route 5 edit be reverted? Is the Pokémon Tower's narrow pool intentional (theme) or unfinished?
+- Concrete starting point: finish the surfing pass on `encounter-tables-phase2`, then the remaining land tables in story order: Safari Zone → Seafoam Islands → Pokémon Mansion → Route 23 → Victory Road. Then a separate fishing/rock smash pass starting at Vermilion (Old Rod), since early-game fishing is still vanilla.
+- Open questions: Are the new Route 12-18 levels right for the revised curve, given that Koga averages L40? Use BR-5 data. Do LeafGreen tables matter (FR-only build?), and if not, should the stray LG Route 5 edit be reverted? Is the Pokémon Tower's narrow pool intentional (theme) or unfinished?
 - Refinement log:
   - 2026-12-20: Captured; touched/untouched inventory derived from the vanilla vs current JSON diff.
+  - 2026-12-22: Inventory refreshed after the phase 1 grass rework (519942484).
 - Added: 2026-12-20
 
 ## [BR-5] Trainer battle revision + level/XP curve analysis

@@ -748,40 +748,14 @@
 #define TRAINER_CUE_BALL_PAXTON                  742
 
 // NOTE: Because each Trainer uses a flag to determine when they are defeated, there is 
-//       only space for 25 additional trainers before trainer flag space overflows.
+//       only space for 54 additional trainers before trainer flag space overflows.
 //       MAX_TRAINERS_COUNT can be increased but will take up additional saveblock space
 
-// additional rival trainer definitions for johto and hoenn starters
-#define TRAINER_RIVAL_OAKS_LAB_TOTODILE          743
-#define TRAINER_RIVAL_OAKS_LAB_CHIKORITA         744
-#define TRAINER_RIVAL_OAKS_LAB_CYNDAQUIL         745
-#define TRAINER_RIVAL_OAKS_LAB_MUDKIP            746
-#define TRAINER_RIVAL_OAKS_LAB_TREECKO           747
-#define TRAINER_RIVAL_OAKS_LAB_TORCHIC           748
-#define TRAINER_RIVAL_ROUTE22_EARLY_TOTODILE     749
-#define TRAINER_RIVAL_ROUTE22_EARLY_CHIKORITA    750
-#define TRAINER_RIVAL_ROUTE22_EARLY_CYNDAQUIL    751
-#define TRAINER_RIVAL_ROUTE22_EARLY_MUDKIP       752
-#define TRAINER_RIVAL_ROUTE22_EARLY_TREECKO      753
-#define TRAINER_RIVAL_ROUTE22_EARLY_TORCHIC      754
-#define TRAINER_RIVAL_CERULEAN_TOTODILE          755
-#define TRAINER_RIVAL_CERULEAN_CHIKORITA         756
-#define TRAINER_RIVAL_CERULEAN_CYNDAQUIL         757
-#define TRAINER_RIVAL_CERULEAN_MUDKIP            758
-#define TRAINER_RIVAL_CERULEAN_TREECKO           759
-#define TRAINER_RIVAL_CERULEAN_TORCHIC           760
-#define TRAINER_RIVAL_SS_ANNE_TOTODILE           761
-#define TRAINER_RIVAL_SS_ANNE_CHIKORITA          762
-#define TRAINER_RIVAL_SS_ANNE_CYNDAQUIL          763
-#define TRAINER_RIVAL_SS_ANNE_MUDKIP             764
-#define TRAINER_RIVAL_SS_ANNE_TREECKO            765
-#define TRAINER_RIVAL_SS_ANNE_TORCHIC            766
+#define TRAINER_BRITTANY_EARLY                   743
+#define TRAINER_NICK_CERULEAN                    744
+#define TRAINER_MT_MOON_BEN                      745
 
-#define TRAINER_BRITTANY_EARLY                   767
-#define TRAINER_NICK_CERULEAN                    768
-#define TRAINER_MT_MOON_BEN                      769
-
-#define NUM_TRAINERS                             770
+#define NUM_TRAINERS                             746
 #define MAX_TRAINERS_COUNT                       800
 
 #endif  // GUARD_CONSTANTS_OPPONENTS_H

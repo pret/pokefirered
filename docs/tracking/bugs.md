@@ -79,8 +79,8 @@ Format per entry:
 - Suspected cause:
   - Verified: trainer_parties.h has Johto/Hoenn variants only for OaksLab, Route22Early, Cerulean and SsAnne. PokemonTower, Silph, Route22Late and Champion have only the Squirtle, Bulbasaur and Charmander parties.
   - Verified: these scripts branch only on `VAR_STARTER_MON` and ignore `VAR_STARTER_SET`: data/maps/PokemonTower_2F/scripts.inc:31-33, data/maps/SilphCo_7F/scripts.inc:45-47, data/maps/Route22/scripts.inc:226-228, data/maps/PokemonLeague_ChampionsRoom/scripts.inc:10-12.
-- Tracking: this is the open "Remaining" item in AW-5. Adding the parties as new trainer IDs uses the last 30 IDs, so it is blocked on PF-15 (trainer-ID capacity).
-- Proposed fix: add Totodile/Chikorita/Cyndaquil/Mudkip/Treecko/Torchic parties for Tower, Silph, Route 22 (late) and Champion (first fight and rematch), with matching `TRAINER_*` constants, or choose the party at runtime per PF-15. Branch on `VAR_STARTER_SET` the way CeruleanCity and SSAnne_2F_Corridor already do. This depends on BG-4 if the rival's own evolved Johto/Hoenn starters are meant to match the player's experience.
+- Tracking: this is the open "Remaining" item in AW-5. No longer blocked: AW-10 (commit 5f02b6b29) added the runtime party lookup, so no new trainer IDs or script branches are needed.
+- Proposed fix: add Totodile/Chikorita/Cyndaquil/Mudkip/Treecko/Torchic parties for Tower, Silph, Route 22 (late) and Champion (first fight and rematch) to trainer_parties.h, and one entry per battle and starter type to `gRivalPartyVariants` (src/data/rival_parties.h). This depends on BG-4 if the rival's own evolved Johto/Hoenn starters are meant to match the player's experience.
 - Added: 2026-12-22
 
 ## [BG-6] Gym gatekeeper party limit never triggers at Vermilion and Celadon (and likely Cerulean)

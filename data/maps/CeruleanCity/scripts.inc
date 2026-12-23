@@ -42,9 +42,9 @@ CeruleanCity_EventScript_Rival::
 	waitmovement 0
 	msgbox CeruleanCity_Text_RivalIntro
 	setvar VAR_LAST_TALKED, LOCALID_CERULEAN_RIVAL
-	call_if_eq VAR_STARTER_MON, 2, CeruleanCity_EventScript_EarlyRivalChoseWater
-	call_if_eq VAR_STARTER_MON, 1, CeruleanCity_EventScript_EarlyRivalChoseGrass
-	call_if_eq VAR_STARTER_MON, 0, CeruleanCity_EventScript_EarlyRivalChoseFire
+	call_if_eq VAR_STARTER_MON, 2, CeruleanCity_EventScript_RivalSquirtle
+	call_if_eq VAR_STARTER_MON, 1, CeruleanCity_EventScript_RivalBulbasaur
+	call_if_eq VAR_STARTER_MON, 0, CeruleanCity_EventScript_RivalCharmander
 	famechecker FAMECHECKER_BILL, 0
 	msgbox CeruleanCity_Text_RivalPostBattle
 	closemessage
@@ -65,59 +65,16 @@ CeruleanCity_EventScript_Rival::
 	releaseall
 	end
 
-
-CeruleanCity_EventScript_EarlyRivalChoseWater::
-	call_if_eq VAR_STARTER_SET, 0, CeruleanCity_EventScript_RivalSquirtle
-	call_if_eq VAR_STARTER_SET, 1, CeruleanCity_EventScript_RivalTotodile
-	call_if_eq VAR_STARTER_SET, 2, CeruleanCity_EventScript_RivalMudkip
-	return
-
-CeruleanCity_EventScript_EarlyRivalChoseGrass::
-	call_if_eq VAR_STARTER_SET, 0, CeruleanCity_EventScript_RivalBulbasaur
-	call_if_eq VAR_STARTER_SET, 1, CeruleanCity_EventScript_RivalChikorita
-	call_if_eq VAR_STARTER_SET, 2, CeruleanCity_EventScript_RivalTreecko
-	return
-
-CeruleanCity_EventScript_EarlyRivalChoseFire::
-	call_if_eq VAR_STARTER_SET, 0, CeruleanCity_EventScript_RivalCharmander
-	call_if_eq VAR_STARTER_SET, 1, CeruleanCity_EventScript_RivalCyndaquil
-	call_if_eq VAR_STARTER_SET, 2, CeruleanCity_EventScript_RivalTorchic
-	return
-
 CeruleanCity_EventScript_RivalSquirtle::
 	trainerbattle_earlyrival TRAINER_RIVAL_CERULEAN_SQUIRTLE, 0, CeruleanCity_Text_RivalDefeat, CeruleanCity_Text_RivalVictory
-	return
-
-CeruleanCity_EventScript_RivalTotodile::
-	trainerbattle_earlyrival TRAINER_RIVAL_CERULEAN_TOTODILE, 0, CeruleanCity_Text_RivalDefeat, CeruleanCity_Text_RivalVictory
-	return
-
-CeruleanCity_EventScript_RivalMudkip::
-	trainerbattle_earlyrival TRAINER_RIVAL_CERULEAN_MUDKIP, 0, CeruleanCity_Text_RivalDefeat, CeruleanCity_Text_RivalVictory
 	return
 
 CeruleanCity_EventScript_RivalBulbasaur::
 	trainerbattle_earlyrival TRAINER_RIVAL_CERULEAN_BULBASAUR, 0, CeruleanCity_Text_RivalDefeat, CeruleanCity_Text_RivalVictory
 	return
 
-CeruleanCity_EventScript_RivalChikorita::
-	trainerbattle_earlyrival TRAINER_RIVAL_CERULEAN_CHIKORITA, 0, CeruleanCity_Text_RivalDefeat, CeruleanCity_Text_RivalVictory
-	return
-
-CeruleanCity_EventScript_RivalTreecko::
-	trainerbattle_earlyrival TRAINER_RIVAL_CERULEAN_TREECKO, 0, CeruleanCity_Text_RivalDefeat, CeruleanCity_Text_RivalVictory
-	return
-
 CeruleanCity_EventScript_RivalCharmander::
 	trainerbattle_earlyrival TRAINER_RIVAL_CERULEAN_CHARMANDER, 0, CeruleanCity_Text_RivalDefeat, CeruleanCity_Text_RivalVictory
-	return
-
-CeruleanCity_EventScript_RivalCyndaquil::
-	trainerbattle_earlyrival TRAINER_RIVAL_CERULEAN_CYNDAQUIL, 0, CeruleanCity_Text_RivalDefeat, CeruleanCity_Text_RivalVictory
-	return
-
-CeruleanCity_EventScript_RivalTorchic::
-	trainerbattle_earlyrival TRAINER_RIVAL_CERULEAN_TORCHIC, 0, CeruleanCity_Text_RivalDefeat, CeruleanCity_Text_RivalVictory
 	return
 
 CeruleanCity_EventScript_RivalStartExit::

@@ -9307,35 +9307,25 @@ static const struct TrainerMonNoItemDefaultMoves sParty_BikerJaren2[] = {
 static const struct TrainerMonNoItemDefaultMoves sParty_FishermanElliot2[] = {
     {
         .iv = 60,
-        .lvl = 28,
-        .species = SPECIES_POLIWHIRL,
-    },
-    {
-        .iv = 60,
-        .lvl = 28,
-        .species = SPECIES_CLOYSTER,
-    },
-    {
-        .iv = 60,
-        .lvl = 28,
-        .species = SPECIES_SEAKING,
-    },
-    {
-        .iv = 60,
-        .lvl = 28,
+        .lvl = 36,
         .species = SPECIES_SEADRA,
+    },
+    {
+        .iv = 60,
+        .lvl = 37,
+        .species = SPECIES_CLOYSTER,
     },
 };
 
 static const struct TrainerMonNoItemDefaultMoves sParty_RockerLuca2[] = {
     {
         .iv = 60,
-        .lvl = 33,
-        .species = SPECIES_ELECTRODE,
+        .lvl = 37,
+        .species = SPECIES_MAGNETON,
     },
     {
         .iv = 60,
-        .lvl = 33,
+        .lvl = 38,
         .species = SPECIES_ELECTRODE,
     },
 };
@@ -9356,23 +9346,13 @@ static const struct TrainerMonNoItemDefaultMoves sParty_BeautySheila2[] = {
 static const struct TrainerMonNoItemDefaultMoves sParty_BirdKeeperRobert2[] = {
     {
         .iv = 60,
-        .lvl = 28,
-        .species = SPECIES_PIDGEOTTO,
+        .lvl = 37,
+        .species = SPECIES_XATU,
     },
     {
         .iv = 60,
-        .lvl = 28,
-        .species = SPECIES_PIDGEOTTO,
-    },
-    {
-        .iv = 60,
-        .lvl = 28,
-        .species = SPECIES_FEAROW,
-    },
-    {
-        .iv = 60,
-        .lvl = 28,
-        .species = SPECIES_FEAROW,
+        .lvl = 39,
+        .species = SPECIES_PIDGEOT,
     },
 };
 
@@ -9402,28 +9382,18 @@ static const struct TrainerMonNoItemDefaultMoves sParty_BirdKeeperRobert3[] = {
 static const struct TrainerMonNoItemDefaultMoves sParty_PicnickerSusie2[] = {
     {
         .iv = 60,
-        .lvl = 27,
-        .species = SPECIES_PIDGEOTTO,
+        .lvl = 36,
+        .species = SPECIES_PERSIAN,
     },
     {
         .iv = 60,
-        .lvl = 27,
-        .species = SPECIES_MEOWTH,
+        .lvl = 37,
+        .species = SPECIES_FURRET,
     },
     {
         .iv = 60,
-        .lvl = 27,
-        .species = SPECIES_RATICATE,
-    },
-    {
-        .iv = 60,
-        .lvl = 27,
+        .lvl = 38,
         .species = SPECIES_PIKACHU,
-    },
-    {
-        .iv = 60,
-        .lvl = 27,
-        .species = SPECIES_MEOWTH,
     },
 };
 
@@ -9509,13 +9479,13 @@ static const struct TrainerMonNoItemDefaultMoves sParty_BikerLukas2[] = {
 static const struct TrainerMonNoItemDefaultMoves sParty_BirdKeeperBenny2[] = {
     {
         .iv = 60,
-        .lvl = 32,
+        .lvl = 39,
         .species = SPECIES_FEAROW,
     },
     {
         .iv = 60,
-        .lvl = 32,
-        .species = SPECIES_FEAROW,
+        .lvl = 40,
+        .species = SPECIES_SKARMORY,
     },
 };
 
@@ -9532,21 +9502,18 @@ static const struct TrainerMonNoItemDefaultMoves sParty_BirdKeeperBenny3[] = {
     },
 };
 
-static const struct TrainerMonNoItemDefaultMoves sParty_BirdKeeperMarlon2[] = {
+static const struct TrainerMonNoItemCustomMoves sParty_BirdKeeperMarlon2[] = {
     {
         .iv = 60,
-        .lvl = 30,
-        .species = SPECIES_FEAROW,
+        .lvl = 39,
+        .species = SPECIES_DODRIO,
+        .moves = {MOVE_FLY, MOVE_TRI_ATTACK, MOVE_MUD_SLAP, MOVE_RAGE},
     },
     {
         .iv = 60,
-        .lvl = 30,
-        .species = SPECIES_DODUO,
-    },
-    {
-        .iv = 60,
-        .lvl = 30,
+        .lvl = 40,
         .species = SPECIES_FEAROW,
+        .moves = {MOVE_FLY, MOVE_FURY_ATTACK, MOVE_PURSUIT, MOVE_LEER},
     },
 };
 
@@ -9584,18 +9551,13 @@ static const struct TrainerMonNoItemDefaultMoves sParty_BeautyGrace2[] = {
 static const struct TrainerMonNoItemDefaultMoves sParty_BirdKeeperChester2[] = {
     {
         .iv = 60,
-        .lvl = 30,
+        .lvl = 39,
         .species = SPECIES_DODRIO,
     },
     {
         .iv = 60,
-        .lvl = 30,
+        .lvl = 40,
         .species = SPECIES_DODRIO,
-    },
-    {
-        .iv = 60,
-        .lvl = 30,
-        .species = SPECIES_DODUO,
     },
 };
 
@@ -9620,12 +9582,12 @@ static const struct TrainerMonNoItemDefaultMoves sParty_BirdKeeperChester3[] = {
 static const struct TrainerMonNoItemDefaultMoves sParty_PicnickerBecky2[] = {
     {
         .iv = 60,
-        .lvl = 32,
+        .lvl = 38,
         .species = SPECIES_PIKACHU,
     },
     {
         .iv = 60,
-        .lvl = 32,
+        .lvl = 40,
         .species = SPECIES_RAICHU,
     },
 };
@@ -9659,13 +9621,13 @@ static const struct TrainerMonNoItemDefaultMoves sParty_PicnickerBecky4[] = {
 static const struct TrainerMonItemDefaultMoves sParty_CrushKinRonMya2[] = {
     {
         .iv = 110,
-        .lvl = 33,
+        .lvl = 40,
         .species = SPECIES_HITMONCHAN,
         .heldItem = ITEM_BLACK_BELT,
     },
     {
         .iv = 110,
-        .lvl = 33,
+        .lvl = 40,
         .species = SPECIES_HITMONLEE,
         .heldItem = ITEM_BLACK_BELT,
     },
@@ -9774,23 +9736,13 @@ static const struct TrainerMonNoItemDefaultMoves sParty_CueBallCorey2[] = {
 static const struct TrainerMonNoItemDefaultMoves sParty_BirdKeeperJacob2[] = {
     {
         .iv = 60,
-        .lvl = 28,
-        .species = SPECIES_FEAROW,
+        .lvl = 40,
+        .species = SPECIES_MURKROW,
     },
     {
         .iv = 60,
-        .lvl = 28,
-        .species = SPECIES_SPEAROW,
-    },
-    {
-        .iv = 60,
-        .lvl = 28,
-        .species = SPECIES_FEAROW,
-    },
-    {
-        .iv = 60,
-        .lvl = 28,
-        .species = SPECIES_SPEAROW,
+        .lvl = 41,
+        .species = SPECIES_PIDGEOT,
     },
 };
 
@@ -10178,13 +10130,13 @@ static const struct TrainerMonNoItemDefaultMoves sParty_PkmnBreederAlize2[] = {
 static const struct TrainerMonNoItemDefaultMoves sParty_YoungCoupleGiaJes2[] = {
     {
         .iv = 60,
-        .lvl = 30,
-        .species = SPECIES_NIDORINA,
+        .lvl = 38,
+        .species = SPECIES_NIDORINO,
     },
     {
         .iv = 60,
-        .lvl = 30,
-        .species = SPECIES_NIDORINO,
+        .lvl = 38,
+        .species = SPECIES_NIDORINA,
     },
 };
 

@@ -620,17 +620,17 @@ struct QuestLogScene
     /*0x0006*/ s16 y;
     /*0x0008*/ struct QuestLogObjectEvent objectEvents[OBJECT_EVENTS_COUNT];
     /*0x0148*/ u8 flags[NUM_FLAG_BYTES];
-    /*0x02c8*/ u16 vars[VARS_COUNT];
-    /*0x0468*/ struct QuestLogObjectEventTemplate objectEventTemplates[OBJECT_EVENT_TEMPLATES_COUNT];
-    /*0x0568*/ u16 script[128];
-    /*0x0668*/ u16 end[0];
+    /*0x026c*/ u16 vars[VARS_COUNT];
+    /*0x046c*/ struct QuestLogObjectEventTemplate objectEventTemplates[OBJECT_EVENT_TEMPLATES_COUNT];
+    /*0x056c*/ u16 script[128];
+    /*0x066c*/ u16 end[0];
 };
 
 #include "fame_checker.h"
 
 struct FameCheckerSaveData
 {
-    /*3a54*/ u16 pickState:2;
+    /*3a68*/ u16 pickState:2;
     u16 flavorTextFlags:12;
     u16 unk_0_E:2;
 };
@@ -788,38 +788,38 @@ struct SaveBlock1
     /*0x06A0*/ struct ObjectEvent objectEvents[OBJECT_EVENTS_COUNT];
     /*0x08E0*/ struct ObjectEventTemplate objectEventTemplates[OBJECT_EVENT_TEMPLATES_COUNT];
     /*0x0EE0*/ u8 flags[NUM_FLAG_BYTES];
-    /*0x1000*/ u16 vars[VARS_COUNT];
-    /*0x1200*/ u32 gameStats[NUM_GAME_STATS];
-    /*0x1300*/ struct QuestLogScene questLog[QUEST_LOG_SCENE_COUNT];
-    /*0x2CA0*/ u16 easyChatProfile[EASY_CHAT_BATTLE_WORDS_COUNT];
-    /*0x2CAC*/ u16 easyChatBattleStart[EASY_CHAT_BATTLE_WORDS_COUNT];
-    /*0x2CB8*/ u16 easyChatBattleWon[EASY_CHAT_BATTLE_WORDS_COUNT];
-    /*0x2CC4*/ u16 easyChatBattleLost[EASY_CHAT_BATTLE_WORDS_COUNT];
-    /*0x2CD0*/ struct Mail mail[MAIL_COUNT];
-    /*0x2F10*/ u8 additionalPhrases[NUM_ADDITIONAL_PHRASE_BYTES];
-    /*0x2F18*/ OldMan oldMan; // unused
-    /*0x2F54*/ struct DewfordTrend dewfordTrends[5]; // unused
-    /*0x2F80*/ struct DayCare daycare;
-    /*0x309C*/ u8 giftRibbons[GIFT_RIBBONS_COUNT];
-    /*0x30A7*/ struct ExternalEventData externalEventData;
-    /*0x30BB*/ struct ExternalEventFlags externalEventFlags;
-    /*0x30D0*/ struct Roamer roamer;
-    /*0x30EC*/ struct EnigmaBerry enigmaBerry;
-    /*0x3120*/ struct MysteryGiftSave mysteryGift;
-    /*0x348C*/ u8 unused_348C[400];
-    /*0x361C*/ struct RamScript ramScript;
-    /*0x3A08*/ struct RecordMixingGift recordMixingGift; // unused
-    /*0x3A18*/ u8 seen2[DEX_FLAGS_NO];
-    /*0x3A4C*/ u8 rivalName[PLAYER_NAME_LENGTH + 1];
-    /*0x3A54*/ struct FameCheckerSaveData fameChecker[NUM_FAMECHECKER_PERSONS];
-    /*0x3A94*/ u8 unused_3A94[64];
-    /*0x3AD4*/ u8 registeredTexts[UNION_ROOM_KB_ROW_COUNT][21];
-    /*0x3BA8*/ struct TrainerNameRecord trainerNameRecords[20];
-    /*0x3C98*/ struct DaycareMon route5DayCareMon;
-    /*0x3D24*/ u8 unused_3D24[16];
-    /*0x3D34*/ u32 towerChallengeId;
-    /*0x3D38*/ struct TrainerTower trainerTower[NUM_TOWER_CHALLENGE_TYPES];
-}; // size: 0x3D68
+    /*0x1004*/ u16 vars[VARS_COUNT];
+    /*0x1204*/ u32 gameStats[NUM_GAME_STATS];
+    /*0x1304*/ struct QuestLogScene questLog[QUEST_LOG_SCENE_COUNT];
+    /*0x2CB4*/ u16 easyChatProfile[EASY_CHAT_BATTLE_WORDS_COUNT];
+    /*0x2CC0*/ u16 easyChatBattleStart[EASY_CHAT_BATTLE_WORDS_COUNT];
+    /*0x2CCC*/ u16 easyChatBattleWon[EASY_CHAT_BATTLE_WORDS_COUNT];
+    /*0x2CD8*/ u16 easyChatBattleLost[EASY_CHAT_BATTLE_WORDS_COUNT];
+    /*0x2CE4*/ struct Mail mail[MAIL_COUNT];
+    /*0x2F24*/ u8 additionalPhrases[NUM_ADDITIONAL_PHRASE_BYTES];
+    /*0x2F2C*/ OldMan oldMan; // unused
+    /*0x2F6C*/ struct DewfordTrend dewfordTrends[5]; // unused
+    /*0x2F94*/ struct DayCare daycare;
+    /*0x30B0*/ u8 giftRibbons[GIFT_RIBBONS_COUNT];
+    /*0x30BB*/ struct ExternalEventData externalEventData;
+    /*0x30CF*/ struct ExternalEventFlags externalEventFlags;
+    /*0x30E4*/ struct Roamer roamer;
+    /*0x3100*/ struct EnigmaBerry enigmaBerry;
+    /*0x3134*/ struct MysteryGiftSave mysteryGift;
+    /*0x34A0*/ u8 unused_348C[400];
+    /*0x3630*/ struct RamScript ramScript;
+    /*0x3A1C*/ struct RecordMixingGift recordMixingGift; // unused
+    /*0x3A2C*/ u8 seen2[DEX_FLAGS_NO];
+    /*0x3A60*/ u8 rivalName[PLAYER_NAME_LENGTH + 1];
+    /*0x3A68*/ struct FameCheckerSaveData fameChecker[NUM_FAMECHECKER_PERSONS];
+    /*0x3AA8*/ u8 unused_3A94[64];
+    /*0x3AE8*/ u8 registeredTexts[UNION_ROOM_KB_ROW_COUNT][21];
+    /*0x3BBC*/ struct TrainerNameRecord trainerNameRecords[20];
+    /*0x3CAC*/ struct DaycareMon route5DayCareMon;
+    /*0x3D38*/ u8 unused_3D24[16];
+    /*0x3D48*/ u32 towerChallengeId;
+    /*0x3D4C*/ struct TrainerTower trainerTower[NUM_TOWER_CHALLENGE_TYPES];
+}; // size: 0x3D7C
 
 struct MapPosition
 {

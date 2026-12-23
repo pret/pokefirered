@@ -82,12 +82,6 @@ Format per entry:
 - Dependencies: None. Note: wild held items in rare encounter slots (AW-7) use existing items only; that is not this work.
 - Added: 2026-09-11
 
-## [PF-15] Trainer ID / trainer-flag capacity
-- Objective: Free trainer-ID headroom before SL-1 grows further. 770/800 IDs used, and the remaining canon-rival variants consume the last 30 (see AW-5). Options: one trainer ID per rival encounter with the party selected at runtime by starter, or relocate the trainer-flag block (flags.h:1319-1324) at a saveblock cost.
-- Priority: High (blocks remaining SL-1 trainers)
-- Dependencies: AW-5, SL-1
-- Added: 2026-12-20
-
 ## [PF-16] Show move category (physical/special/status) in UI
 - Objective: Show each move's split, as modern games do, on the summary screen move details and in the battle move-selection window. Today no UI reads `.split` (pokemon_summary_screen.c, battle_controller_player.c).
 - Priority: Low

@@ -3,6 +3,8 @@
 
 #include "global.h"
 
+struct TrainerParty;
+
 void StartWildBattle(void);
 void StartRoamerBattle(void);
 void StartOldManTutorialBattle(void);
@@ -12,6 +14,7 @@ void StartSouthernIslandBattle(void);
 void StartLegendaryBattle(void);
 void StartGroudonKyogreBattle(void);
 void StartRegiBattle(void);
+void GetTrainerParty(u16 trainerId, struct TrainerParty *trainerParty);
 u8 BattleSetup_GetTerrainId(void);
 u8 BattleSetup_GetBattleTowerBattleTransition(void);
 const u8 *BattleSetup_ConfigureTrainerBattle(const u8 *data);

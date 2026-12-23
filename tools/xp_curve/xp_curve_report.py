@@ -578,8 +578,9 @@ code{font-size:12px;background:var(--surface-2);padding:1px 5px;border-radius:4p
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
         <div class="legend">
           <span><svg class="sw" width="22" height="10"><line x1="1" y1="5" x2="21" y2="5" stroke="var(--series-1)" stroke-width="2.5"/></svg>Party level (est.)</span>
-          <span><svg class="sw" width="10" height="10"><circle cx="5" cy="5" r="4" fill="var(--series-2)"/></svg>Highest enemy level in area</span>
+          <span><svg class="sw" width="10" height="10"><circle cx="5" cy="5" r="4" fill="var(--series-2)"/></svg>Average trainer ace in area</span>
           <span><svg class="sw" width="12" height="12"><rect x="2" y="2" width="8" height="8" transform="rotate(45 6 6)" fill="var(--series-2)" stroke="var(--surface-1)" stroke-width="1.5"/></svg>Gym leader / E4 ace</span>
+          <span><svg class="sw" width="10" height="10"><rect x="2" y="1" width="6" height="9" fill="var(--series-1)"/></svg>Exp earned in area</span>
         </div>
         <button class="btn" id="zoom-btn" style="display:none"></button>
       </div>
@@ -648,9 +649,11 @@ function compute() {
       const wildAvg = a.wild.land ? a.wild.land.avg : (a.wild.water ? a.wild.water.avg : 0);
       const wExp = S.wild * wildAvg;
       const enemyMax = tr.length ? Math.max(...tr.flatMap(t => t.mons.map(m => m.lvl))) : null;
+      // mean of each trainer's strongest mon: unlike enemyMax, it moves when any trainer's ace changes
+      const enemyAvg = tr.length ? tr.reduce((s, t) => s + Math.max(...t.mons.map(m => m.lvl)), 0) / tr.length : null;
       const before = cum;
       cum += tExp + wExp;
-      const rec = {a, seg, si, tr, tExp, wExp, exp: tExp + wExp, enemyMax, wildAvg,
+      const rec = {a, seg, si, tr, tExp, wExp, exp: tExp + wExp, enemyMax, enemyAvg, wildAvg,
                    cumBefore: before, cumAfter: cum,
                    lvlBefore: levelOf(startExp + before / S.party), lvlAfter: levelOf(startExp + cum / S.party)};
       sa.push(rec); areas.push(rec);
@@ -690,13 +693,14 @@ function drawChart(M) {
   host.innerHTML = "";
   const zoom = S.zoom;
   const list = zoom ? M.segs[S.seg].areas : M.areas;
-  const W = 1000, H = zoom ? 430 : 400;
-  const m = {l: 44, r: 18, t: 34, b: zoom ? 110 : 46};
+  const xpH = 56;  // exp bar strip between the level plot and the x labels
+  const W = 1000, H = (zoom ? 430 : 400) + xpH;
+  const m = {l: 44, r: 18, t: 34, b: (zoom ? 110 : 46) + xpH};
   const iw = W - m.l - m.r, ih = H - m.t - m.b;
   const n = list.length, bw = iw / n;
   const xs = i => m.l + i * bw;
   let yMax = 0, yMin = 100;
-  list.forEach(r => { yMax = Math.max(yMax, r.lvlAfter, r.enemyMax || 0); yMin = Math.min(yMin, r.lvlBefore, r.enemyMax || 100); });
+  list.forEach(r => { yMax = Math.max(yMax, r.lvlAfter, r.enemyMax || 0); yMin = Math.min(yMin, r.lvlBefore, r.enemyAvg || 100); });
   const lo = zoom ? Math.max(0, Math.floor((yMin - 3) / 5) * 5) : 0;
   const hi = Math.ceil((yMax + 3) / 10) * 10;
   const y = v => m.t + ih - (v - lo) / (hi - lo) * ih;
@@ -711,7 +715,7 @@ function drawChart(M) {
   groups.forEach((g, k) => {
     const x0 = xs(g.start), x1 = xs(g.end + 1);
     const sel = g.si === S.seg && !zoom;
-    const band = el("rect", {x: x0, y: m.t, width: x1 - x0, height: ih,
+    const band = el("rect", {x: x0, y: m.t, width: x1 - x0, height: ih + xpH,
       fill: sel ? "var(--band-sel)" : (k % 2 ? "var(--surface-1)" : "var(--band)")}, svg);
     if (!zoom) {
       band.style.cursor = "pointer";
@@ -719,10 +723,10 @@ function drawChart(M) {
       const lbl = el("text", {x: (x0 + x1) / 2, y: m.t - 10, "text-anchor": "middle", "font-size": 12, "font-weight": 600,
         fill: sel ? "var(--series-1)" : "var(--text-secondary)"}, svg);
       lbl.textContent = seg.seg.id;
-      const bl = el("text", {x: (x0 + x1) / 2, y: H - m.b + 18, "text-anchor": "middle", "font-size": 11, fill: "var(--text-secondary)"}, svg);
+      const bl = el("text", {x: (x0 + x1) / 2, y: H - m.b + xpH + 18, "text-anchor": "middle", "font-size": 11, fill: "var(--text-secondary)"}, svg);
       const nextBoss = seg.boss ? (seg.seg.final ? "Champion" : seg.boss.name) : "";
       bl.textContent = (x1 - x0) > 50 ? `→ ${nextBoss}` : "";
-      const bl2 = el("text", {x: (x0 + x1) / 2, y: H - m.b + 33, "text-anchor": "middle", "font-size": 11, fill: "var(--text-tertiary)"}, svg);
+      const bl2 = el("text", {x: (x0 + x1) / 2, y: H - m.b + xpH + 33, "text-anchor": "middle", "font-size": 11, fill: "var(--text-tertiary)"}, svg);
       bl2.textContent = (x1 - x0) > 50 ? `+${fmt(Math.round(seg.exp / 1000))}k exp` : "";
     }
   });
@@ -738,10 +742,27 @@ function drawChart(M) {
 
   // area labels in zoom
   if (zoom) list.forEach((r, i) => {
-    const cx = xs(i) + bw / 2, ty = m.t + ih + 12;
+    const cx = xs(i) + bw / 2, ty = m.t + ih + xpH + 12;
     const t = el("text", {x: cx, y: ty, "text-anchor": "end", "font-size": 11, fill: "var(--text-secondary)",
       transform: `rotate(-35 ${cx} ${ty})`}, svg);
     t.textContent = r.a.name.length > 26 ? r.a.name.slice(0, 25) + "…" : r.a.name;
+  });
+
+  // exp bars, scaled to the largest area in view
+  const xpBase = m.t + ih + xpH, xpMax = Math.max(1, ...list.map(r => r.exp)), barW = Math.min(28, bw * 0.6);
+  el("line", {x1: m.l, x2: W - m.r, y1: xpBase, y2: xpBase, stroke: "var(--grid)", "stroke-width": 1}, svg);
+  const xl = el("text", {x: m.l - 8, y: xpBase - 2, "text-anchor": "end", "font-size": 11, fill: "var(--text-tertiary)"}, svg);
+  xl.textContent = "Exp";
+  list.forEach((r, i) => {
+    if (!r.exp) return;
+    const cx = xs(i) + bw / 2, h = v => v / xpMax * (xpH - 22);
+    const tH = h(r.tExp), wH = h(r.wExp);
+    el("rect", {x: cx - barW / 2, y: xpBase - tH, width: barW, height: tH, fill: "var(--series-1)"}, svg);
+    if (wH) el("rect", {x: cx - barW / 2, y: xpBase - tH - wH, width: barW, height: wH, fill: "var(--series-3)"}, svg);
+    if (zoom) {
+      const t = el("text", {x: cx, y: xpBase - tH - wH - 4, "text-anchor": "middle", "font-size": 11, fill: "var(--text-secondary)"}, svg);
+      t.textContent = fmt(r.exp);
+    }
   });
 
   // party level line
@@ -751,8 +772,8 @@ function drawChart(M) {
   // enemy markers
   list.forEach((r, i) => {
     if (r.enemyMax == null) return;
-    const cx = xs(i) + bw / 2, cy = y(r.enemyMax);
     const boss = r.a.kind === "leader" || r.a.kind === "elite";
+    const cx = xs(i) + bw / 2, cy = y(boss ? r.enemyMax : r.enemyAvg);
     if (boss) {
       const s = 6.5;
       el("rect", {x: cx - s, y: cy - s, width: 2 * s, height: 2 * s, transform: `rotate(45 ${cx} ${cy})`,
@@ -762,6 +783,10 @@ function drawChart(M) {
         t.textContent = (r.a.kind === "leader" || !zoom) ? `${r.a.name.split(" ")[0]} ${r.enemyMax}` : `${r.enemyMax}`;
       }
     } else {
+      if (zoom) {
+        const t = el("text", {x: cx, y: cy + 18, "text-anchor": "middle", "font-size": 11, "font-weight": 600, fill: "var(--text-primary)"}, svg);
+        t.textContent = r.enemyAvg.toFixed(1);
+      }
       el("circle", {cx, cy, r: Math.min(4.5, Math.max(3, bw / 3)), fill: "var(--series-2)", stroke: "var(--surface-1)", "stroke-width": 1.5}, svg);
     }
   });
@@ -772,15 +797,16 @@ function drawChart(M) {
   et.textContent = `Lv ${last.lvlAfter.toFixed(1)}`;
 
   // hover layer
-  const cross = el("line", {y1: m.t, y2: m.t + ih, stroke: "var(--text-tertiary)", "stroke-width": 1, "stroke-dasharray": "3 3", visibility: "hidden"}, svg);
+  const cross = el("line", {y1: m.t, y2: xpBase, stroke: "var(--text-tertiary)", "stroke-width": 1, "stroke-dasharray": "3 3", visibility: "hidden"}, svg);
   list.forEach((r, i) => {
-    const hit = el("rect", {x: xs(i), y: m.t, width: bw, height: ih, fill: "transparent"}, svg);
+    const hit = el("rect", {x: xs(i), y: m.t, width: bw, height: ih + xpH, fill: "transparent"}, svg);
     hit.style.cursor = "pointer";
     hit.addEventListener("mousemove", ev => {
       cross.setAttribute("x1", xs(i) + bw / 2); cross.setAttribute("x2", xs(i) + bw / 2); cross.setAttribute("visibility", "visible");
       showTip(ev, `<div class="t">${esc(r.a.name)}</div><div class="muted" style="margin-bottom:4px">Segment ${r.seg.id} · ${esc(r.seg.name)}</div>` +
         row("Trainers", r.tr.length) + row("Trainer exp", fmt(r.tExp)) + (r.wExp ? row("Wild exp", fmt(r.wExp)) : "") +
         row("Cumulative exp", fmt(r.cumAfter)) + row("Party Lv", `${r.lvlBefore.toFixed(1)} → ${r.lvlAfter.toFixed(1)}`) +
+        row("Average trainer ace Lv", r.enemyAvg == null ? "—" : r.enemyAvg.toFixed(1)) +
         row("Highest enemy Lv", r.enemyMax ?? "—") +
         (r.a.wild.land ? row("Wild (land)", `Lv ${r.a.wild.land.min}–${r.a.wild.land.max} · ${fmt(r.a.wild.land.avg)}/KO`) : "") +
         (r.a.wild.water ? row("Wild (surf)", `Lv ${r.a.wild.water.min}–${r.a.wild.water.max} · ${fmt(r.a.wild.water.avg)}/KO`) : ""));
@@ -829,7 +855,7 @@ function drawDetail(M) {
   let h = `<div class="chart-head"><h2>Segment ${s.seg.id} · ${esc(s.seg.name)}</h2>
     <div class="sub">${fmt(s.exp)} exp · ${s.nTrainers} trainers · party Lv ${s.lvlStart.toFixed(1)} → ${s.lvlEnd.toFixed(1)}${s.bossAce != null && !s.seg.final ? ` · next: ${esc(s.boss.name)}, ace Lv ${s.bossAce}` : ""}</div></div>
     <div style="overflow-x:auto"><table><tr><th>Area</th><th class="n">Trainers</th><th class="barcell">Exp${S.wild ? " (trainers + wild)" : ""}</th><th class="n">% of seg</th>
-    <th class="n">Party Lv after</th><th class="n">Max enemy Lv</th><th>Wild (land / surf)</th><th class="n" title="Wild KOs that equal this area's trainer exp">Wild KOs ≈ trainers</th></tr>`;
+    <th class="n">Party Lv after</th><th class="n">Avg ace Lv</th><th class="n">Max enemy Lv</th><th>Wild (land / surf)</th><th class="n" title="Wild KOs that equal this area's trainer exp">Wild KOs ≈ trainers</th></tr>`;
   s.areas.forEach(r => {
     const key = r.a.name, open = !!S.open[key];
     const w = r.a.wild;
@@ -839,11 +865,11 @@ function drawDetail(M) {
     h += `<tr class="click" data-k="${esc(key)}"><td>${r.tr.length ? (open ? "▾ " : "▸ ") : '<span class="muted">· </span>'}${esc(r.a.name)}${tag}</td>
       <td class="n">${r.tr.length || '<span class="muted">0</span>'}</td><td class="barcell">${barCell(r.tExp, r.wExp, max)}</td>
       <td class="n">${s.exp ? (r.exp / s.exp * 100).toFixed(0) + "%" : "—"}</td>
-      <td class="n">${r.lvlAfter.toFixed(1)}</td><td class="n">${r.enemyMax ?? '<span class="muted">—</span>'}</td>
+      <td class="n">${r.lvlAfter.toFixed(1)}</td><td class="n">${r.enemyAvg == null ? '<span class="muted">—</span>' : r.enemyAvg.toFixed(1)}</td><td class="n">${r.enemyMax ?? '<span class="muted">—</span>'}</td>
       <td style="font-size:12px">${wildTxt}</td><td class="n">${equiv}</td></tr>`;
     if (open && r.tr.length) {
       const med = median(r.tr.map(t => Math.max(...t.mons.map(m => m.lvl))));
-      h += `<tr class="trainers"><td colspan="8"><table>`;
+      h += `<tr class="trainers"><td colspan="9"><table>`;
       [...r.tr].sort((a, b) => b.exp - a.exp).forEach(t => {
         const tmax = Math.max(...t.mons.map(m => m.lvl));
         const flags = (t.double ? '<span class="pill">double</span>' : "") + (t.variant ? `<span class="pill">rival: ${STARTERS[t.variant]}</span>` : "") +

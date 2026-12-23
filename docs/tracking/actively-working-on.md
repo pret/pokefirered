@@ -61,13 +61,13 @@ Format per entry:
 - Source: SL-1
 - Status: In progress
 - Context:
-  - New trainers (include/constants/opponents.h:767-769, src/data/trainers.h:~7666-7695): `TRAINER_BRITTANY_EARLY` (Viridian Forest, commit f33f37b), `TRAINER_NICK_CERULEAN` (suspicious music, Brendan pic, c076161), `TRAINER_MT_MOON_BEN` (Challenger class, custom moves, setup AI, a67a6a9/c559f23).
-  - Canon rival: victory text added, and battles reworked through SS Anne with per-starter variants for the 6 new starters (IDs 743-766, commit 9dbedae).
+  - New trainers (include/constants/opponents.h:754-756, src/data/trainers.h:7426-7455): `TRAINER_BRITTANY_EARLY` (Viridian Forest, commit f33f37b), `TRAINER_NICK_CERULEAN` (suspicious music, Brendan pic, c076161), `TRAINER_MT_MOON_BEN` (Challenger class, custom moves, setup AI, a67a6a9/c559f23).
+  - Canon rival: victory text added, and battles reworked through SS Anne with per-starter variants for the 6 new starters (commit 9dbedae; since AW-10 these are parties in src/data/rival_parties.h, not trainer IDs).
 - Remaining:
   - Jer and Yang have no trainers yet.
   - Canon rival variants for Pokémon Tower, Silph, Route 22 (late), Champion, and Champion rematch are still needed.
-  - CAPACITY RISK: `NUM_TRAINERS` = 770 vs `MAX_TRAINERS_COUNT` = 800 (opponents.h). Trainer flags are fixed at 0x500-0x7FF (flags.h:1319-1324), so the count can't grow without moving `SYS_FLAGS`. The remaining rival encounters × 6 new starters = 30 IDs, which is exactly the headroom left, with nothing spare for Brittany/Jer/Nick/Ben/Yang rematches. Decide on an approach before adding more trainers (e.g. one trainer ID per rival encounter with a party chosen at runtime by starter, or relocating the flag block).
-- Last updated: 2026-12-20
+  - Trainer-ID capacity is resolved by AW-10: 54 IDs are free (746-799).
+- Last updated: 2026-12-22
 
 ## [AW-6] Gym challenge rules
 - Source: ad-hoc (related to PF-6 level caps)
@@ -96,3 +96,18 @@ Format per entry:
 - Context: `{ ITEM_RARE_CANDY, 99 }` in `gNewGamePCItems` (src/player_pc.c:102, `/*TODO remove after testing*/`, commit e8cac55). Untracked `memoryUsageStats.txt` in the repo root.
 - Remaining: Remove the Rare Candies (or put them behind a debug build flag). Add `memoryUsageStats.txt` to .gitignore or delete it.
 - Last updated: 2026-12-20
+
+## [AW-10] Rival party chosen at runtime (trainer-ID capacity)
+- Source: PF-15
+- Status: Needs testing
+- Context (branch `feat/rival-party-by-starter`, commit 5f02b6b29):
+  - Decided 2026-12-22: the rival uses only the vanilla trainer IDs, one per battle and starter type. Scripts pick the ID with `VAR_STARTER_MON`. `GetTrainerParty` (src/battle_setup.c:563) picks the Kanto, Johto or Hoenn party with `VAR_STARTER_SET`. Old saves do not need to stay compatible.
+  - Johto and Hoenn parties are listed in `gRivalPartyVariants` (src/data/rival_parties.h). Each party is separate, so species, levels, moves, held items and party size can all differ by starter. Class, name, picture, trainer items and AI flags come from `gTrainers` and are shared by the three regions.
+  - A battle or party missing from the table falls back to the Kanto party.
+  - The party is read through `GetTrainerParty` for battle creation (src/battle_main.c:1548), battle transition (src/battle_setup.c:598) and prize money (src/battle_script_commands.c:5338). `GetPartySizeLimit` (src/scrcmd.c:2268) still reads `gTrainers`; it is only for gym leaders.
+  - Removed the 24 variant IDs (743-766) and moved Brittany, Nick and Ben to 743-745. `NUM_TRAINERS` is 746 and `MAX_TRAINERS_COUNT` is still 800, so 746-799 (54 IDs) are free. Oak's Lab, Route 22 (early), Cerulean and S.S. Anne scripts are back to the vanilla three-way branch.
+  - Verified: all 36 existing rival parties and the other 746 trainers match the previous build. In the emulator, all 9 starters at Cerulean and 5 each at Route 22 (early) and S.S. Anne sent out the right team, as did three new games at Oak's Lab (one per region). Prize money and party size follow the chosen party. Pokémon Tower falls back to the Kanto team.
+- Remaining:
+  - A normal playthrough with a Johto or Hoenn starter. Start a new game: on older saves the flags of Brittany, Nick and Ben do not carry over.
+  - Parties for Pokémon Tower, Silph, Route 22 (late), Champion and Champion rematch are tracked in BG-5.
+- Last updated: 2026-12-22

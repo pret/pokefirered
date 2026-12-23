@@ -5316,6 +5316,8 @@ u8 GetItemEffectType(u16 item)
 
     if (!IS_POKEMON_ITEM(item))
         return ITEM_EFFECT_NONE;
+    if (gItemEffectTable[item - ITEM_POTION] == NULL && item != ITEM_ENIGMA_BERRY)
+        return ITEM_EFFECT_NONE;
     // Read the item's effect properties.
     if (item == ITEM_ENIGMA_BERRY)
         itemEffect = gSaveBlock1Ptr->enigmaBerry.itemEffect;

@@ -413,3 +413,5 @@ const u8 *const gItemEffectTable[] =
     [ITEM_DRAGON_SCALE - ITEM_POTION]  = sItemEffect_EvoHeldItem,
     [ITEM_UP_GRADE - ITEM_POTION]      = sItemEffect_EvoHeldItem,
 };
+
+STATIC_ASSERT(ARRAY_COUNT(gItemEffectTable) == LAST_POKEMON_ITEM - ITEM_POTION + 1, ItemEffectTableMatchesLastPokemonItem);

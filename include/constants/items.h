@@ -227,6 +227,7 @@
 #define ITEM_DRAGON_FANG 216
 #define ITEM_SILK_SCARF 217
 #define ITEM_UP_GRADE 218
+// If an item after this point can be used on a Pokemon, update LAST_POKEMON_ITEM below
 #define ITEM_SHELL_BELL 219
 #define ITEM_SEA_INCENSE 220
 #define ITEM_LAX_INCENSE 221
@@ -459,7 +460,8 @@
 #define SUPER_ROD 2
 
 // Check if the item is one that can be used on a Pokemon.
-// Upper bound is the last item in gItemEffectTable
-#define IS_POKEMON_ITEM(item) ((item) >= ITEM_POTION && (item) <= ITEM_UP_GRADE)
+// LAST_POKEMON_ITEM must be the last item in gItemEffectTable
+#define LAST_POKEMON_ITEM ITEM_UP_GRADE
+#define IS_POKEMON_ITEM(item) ((item) >= ITEM_POTION && (item) <= LAST_POKEMON_ITEM)
 
 #endif  // GUARD_CONSTANTS_ITEMS_H

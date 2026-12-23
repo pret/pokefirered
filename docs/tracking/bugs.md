@@ -148,8 +148,26 @@ Format per entry:
 - Proposed fix: reproduce first, then add a debug check of the enemy mon's checksum after the AI's item use (`HandleAction_UseItem` / opponent `SetMonData`).
 - Added: 2026-12-22
 
+## [BG-11] Pokédex rewards broken since KANTO_DEX_COUNT became 251 (Oak's rating, diploma, Trainer Card star)
+- Status: Open
+- Severity: Low
+- Repro (from code, not observed in play):
+  1. Catch between 150 and 249 species with national numbers up to 251.
+  2. Ask Prof. Oak to rate the Pokédex.
+- Expected / Actual: Expected: a rating that matches the count. Actual: the "fewer than 10" text.
+- Suspected cause:
+  - Verified in code: commit 123d79ec1 set `KANTO_DEX_COUNT` to `NATIONAL_DEX_CELEBI` (include/constants/pokedex.h:425). `GetProfOaksRatingMessageByCount` (src/prof_pc.c) has tiers only up to 150, then checks for exactly 250 or 251. Everything between falls through to `PokedexRating_Text_LessThan10` (src/prof_pc.c:103).
+  - Verified in code: at exactly 250 it still exempts only Mew.
+  - Verified in code: `HasAllKantoMons` (src/pokedex.c:110) now needs numbers 1-250, including Mew, Lugia and Ho-Oh. It gates the Celadon diploma (data/maps/CeladonCity_Condominiums_3F/scripts.inc:19) and a Trainer Card star (src/trainer_card.c:850).
+- Proposed fix: decide first whether these rewards should cover 151 or 251 species.
+  - 151: use a separate constant for them and leave `KANTO_DEX_COUNT` for the Pokédex display.
+  - 251: add rating tiers from 150 to 250 and exclude the unobtainable mythicals.
+- Added: 2026-12-22
+
+## Closed
+
 ## [BG-10] Held-item evolutions can't be triggered (King's Rock, Metal Coat, Dragon Scale, Up-Grade, Deep Sea items)
-- Status: Needs testing
+- Status: Closed (2026-12-22, PR 11 merged into dev at f0f75575b; fix in 6d210f913, 3e7928f66 and 548f9bbb5)
 - Severity: Med
 - Repro (from code, not observed in play):
   1. Get a King's Rock and a Poliwhirl.
@@ -172,27 +190,8 @@ Format per entry:
   - Verified in play, without the National Dex: before the fix, six of the eight did not evolve (Politoed and Slowking were not tried; the code gave them the same cause); all eight evolve after it and one item is spent. Metal Coat on Cyndaquil has no effect and is not spent. The party screen shows "No use." for Pokémon that can't evolve with it. GIVE still works (Metal Coat on Cyndaquil).
   - Not tested: hold effects in battle (that code and data are unchanged).
   - Verified in data: before the post-game, only Up-Grade can be obtained (held by wild Porygon, Route 10). King's Rock, Metal Coat, Dragon Scale and another Up-Grade are item balls on Five to Seven Island. The Deep Sea items and Clamperl can't be obtained. Moving them earlier is a separate balance decision.
-  - Left: close once confirmed in an end-to-end playtest.
 - Added: 2026-12-22
 - Last updated: 2026-12-22
-
-## [BG-11] Pokédex rewards broken since KANTO_DEX_COUNT became 251 (Oak's rating, diploma, Trainer Card star)
-- Status: Open
-- Severity: Low
-- Repro (from code, not observed in play):
-  1. Catch between 150 and 249 species with national numbers up to 251.
-  2. Ask Prof. Oak to rate the Pokédex.
-- Expected / Actual: Expected: a rating that matches the count. Actual: the "fewer than 10" text.
-- Suspected cause:
-  - Verified in code: commit 123d79ec1 set `KANTO_DEX_COUNT` to `NATIONAL_DEX_CELEBI` (include/constants/pokedex.h:425). `GetProfOaksRatingMessageByCount` (src/prof_pc.c) has tiers only up to 150, then checks for exactly 250 or 251. Everything between falls through to `PokedexRating_Text_LessThan10` (src/prof_pc.c:103).
-  - Verified in code: at exactly 250 it still exempts only Mew.
-  - Verified in code: `HasAllKantoMons` (src/pokedex.c:110) now needs numbers 1-250, including Mew, Lugia and Ho-Oh. It gates the Celadon diploma (data/maps/CeladonCity_Condominiums_3F/scripts.inc:19) and a Trainer Card star (src/trainer_card.c:850).
-- Proposed fix: decide first whether these rewards should cover 151 or 251 species.
-  - 151: use a separate constant for them and leave `KANTO_DEX_COUNT` for the Pokédex display.
-  - 251: add rating tiers from 150 to 250 and exclude the unobtainable mythicals.
-- Added: 2026-12-22
-
-## Closed
 
 ## [BG-2] Viridian Gym hangs on entry (WEATHER_DROUGHT)
 - Status: Closed (2026-12-21, workaround). Branch `fix/viridian-gym-drought-weather` (9ecdbc8) is merged into dev (dev at 4a9e4b9). data/maps/ViridianCity_Gym/map.json:8 is now `"weather": "WEATHER_NONE"`. Drought weather in the gym returns only through PF-17.

@@ -91,8 +91,8 @@ Format per entry:
 ## [PF-17] Make WEATHER_DROUGHT work as a harsh-sunlight map weather
 - Objective: Any map set to `WEATHER_DROUGHT` looks bright and hot, with Emerald's pulsing brightness, and its battles start in harsh sunlight. First targets: Cinnabar Gym (currently `WEATHER_SUNNY`, which does nothing) and Viridian Gym (originally drought; see BG-2).
 - Priority: Low (cosmetic and gym flavour; raise it if the gym designs depend on sun)
-- Dependencies: BG-2 (Viridian Gym hang; closed 2026-12-21 by setting the gym to `WEATHER_NONE`, and this is the proper fix). AW-6 (gym weathers from 2103aab27; gym exit blockers, incl. `feat/gym-exit-blocking-officials-all-gyms`). Systems: src/field_weather.c, src/field_weather_effects.c, map headers.
-- Spec (from the 2026-12-21 write-up; file:line refs taken from it, not re-checked here):
+- Dependencies: BG-2 (Viridian Gym hang; closed 2026-12-21 by setting the gym to `WEATHER_NONE`, and this is the proper fix). AW-6 (gym weathers from 2103aab27; gym exit blockers, in all gyms since f3122883a). Systems: src/field_weather.c, src/field_weather_effects.c, map headers.
+- Spec (from the 2026-12-21 write-up; file:line refs re-checked against dev on 2026-12-22; ROM/EWRAM figures not):
   - Already works: drought battles start in `B_WEATHER_SUN` (src/battle_util.c:1732) with "The sunlight is strong" (src/battle_message.c:1174). Drought is registered in the weather table (field_weather.c:81) with its fade-in (:413), its pulse state machine `DroughtStateInit`/`DroughtStateRun` (:919-962) and tinted-fade handling (:727, :795).
   - Missing (FireRed stripped the colour work):
     - `LoadDroughtWeatherPalette` is empty (field_weather.c:890-895). `loadDroughtPalsIndex` never reaches 32, so `Drought_Main` step 2 (field_weather_effects.c:237) loops forever. This is the BG-2 hang.
@@ -120,7 +120,7 @@ Format per entry:
 ## [PF-18] Make held evolution items obtainable before the post-game
 - Objective: Let players find the items that BG-10 made usable (Metal Coat, Dragon Scale, Up-Grade, King's Rock) during the main story, from sources that fit each item.
 - Priority: Med
-- Dependencies: BG-10 (evolutions from the bag). AW-7 (wild held items, Celadon Dept. Store stock). Systems: src/data/pokemon/species_info.h, data/maps/CeladonCity_DepartmentStore_4F, a Silph Co. floor map, data/scripts/item_ball_scripts.inc, include/constants/flags.h.
+- Dependencies: BG-10 (evolutions from the bag; closed 2026-12-22). AW-7 (wild held items, Celadon Dept. Store stock). Systems: src/data/pokemon/species_info.h, data/maps/CeladonCity_DepartmentStore_4F, a Silph Co. floor map, data/scripts/item_ball_scripts.inc, include/constants/flags.h.
 - Spec (user, 2026-12-22):
   - Metal Coat: held by wild Magnemite and Magneton.
   - Dragon Scale: held by wild Seadra and Dratini (Seadra and Dratini were a "maybe").

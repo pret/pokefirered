@@ -116,3 +116,26 @@ Format per entry:
     - No save-format change, and EWRAM usage is unchanged.
     - The Viridian and Cinnabar gym exit blockers still work under the new weather.
 - Added: 2026-12-21
+
+## [PF-18] Make held evolution items obtainable before the post-game
+- Objective: Let players find the items that BG-10 made usable (Metal Coat, Dragon Scale, Up-Grade, King's Rock) during the main story, from sources that fit each item.
+- Priority: Med
+- Dependencies: BG-10 (evolutions from the bag). AW-7 (wild held items, Celadon Dept. Store stock). Systems: src/data/pokemon/species_info.h, data/maps/CeladonCity_DepartmentStore_4F, a Silph Co. floor map, data/scripts/item_ball_scripts.inc, include/constants/flags.h.
+- Spec (user, 2026-12-22):
+  - Metal Coat: held by wild Magnemite and Magneton.
+  - Dragon Scale: held by wild Seadra and Dratini (Seadra and Dratini were a "maybe").
+  - Up-Grade: an item found in Silph Co.
+  - Celadon Dept. Store: sells some of these items.
+- Notes (verified in code):
+  - Wild held items have two slots: `itemCommon` 50%, `itemRare` 5%; setting both to the same item makes it 100% (src/pokemon.c:6068). Magnemite, Seadra and Dratini have both slots empty. Magneton's rare slot already holds Magnet.
+  - FireRed locations: Magnemite on Route 10, Rock Tunnel B1F and the Power Plant; Magneton in the Power Plant and Cerulean Cave; Seadra by fishing (Pallet Town, Routes 19-21, Cinnabar, Sevii Islands); Dratini by fishing in the Safari Zone.
+  - Dept. Store 4F already sells the evolution stones (scripts.inc:29-34), so it is the natural counter.
+  - Prices in src/data/items.json: King's Rock and Metal Coat 100, Dragon Scale and Up-Grade 2100. Raise the first two before selling them; most stones cost 2100.
+  - A new Silph Co. item ball needs its own hide flag.
+- Open decisions:
+  - King's Rock source: not settled. Wild holders or the Dept. Store are both possible.
+  - Which items the Dept. Store sells, and at what price.
+  - Held-item rates (5% or 50%), and whether Metal Coat replaces Magneton's Magnet or takes its common slot.
+  - Which Silph Co. floor gets the Up-Grade.
+- Not covered: Deep Sea Tooth and Deep Sea Scale, because Clamperl cannot be obtained either.
+- Added: 2026-12-22

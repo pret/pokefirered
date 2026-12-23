@@ -149,7 +149,7 @@ Format per entry:
 - Added: 2026-12-22
 
 ## [BG-10] Held-item evolutions can't be triggered (King's Rock, Metal Coat, Dragon Scale, Up-Grade, Deep Sea items)
-- Status: Open
+- Status: Needs testing
 - Severity: Med
 - Repro (from code, not observed in play):
   1. Get a King's Rock and a Poliwhirl.
@@ -163,7 +163,18 @@ Format per entry:
   - Set the six items to `ITEM_TYPE_PARTY_MENU` with `FieldUseFunc_EvoItem`, like the Sun Stone.
   - Give them an `ITEM4_EVO_STONE` effect. `gItemEffectTable` is indexed by `item - ITEM_POTION`, so either extend it and `IS_POKEMON_ITEM` or special-case these items. Check every user of both, including the battle AI.
   - Check that they still work as held items.
+- Fix (commit 6d210f913, branch `bug/held-item-evolutions`): the six items now work like evolution stones.
+  - src/data/items.json: all six are `ITEM_TYPE_PARTY_MENU` with `FieldUseFunc_EvoItem`. Hold effects unchanged.
+  - src/data/pokemon/item_effects.h: `gItemEffectTable` extended to `ITEM_UP_GRADE`; the six items share `sItemEffect_EvoHeldItem`. Other held items in that range are NULL (no effect).
+  - include/constants/items.h: `IS_POKEMON_ITEM` now ends at `ITEM_UP_GRADE`, named `LAST_POKEMON_ITEM` (commit 3e7928f66). A `STATIC_ASSERT` after `gItemEffectTable` fails the build if the two disagree (verified by moving the limit).
+  - src/party_menu.c:5319: `GetItemEffectType` now returns `ITEM_EFFECT_NONE` for items in the range with no table entry, such as Leftovers (commit 548f9bbb5). No current caller reaches this case (from code). Verified in play: USE on Leftovers, BlackGlasses, Quick Claw and BrightPowder gives Oak's message; with a temporary build that let them (and Silk Scarf) open the party screen, all five gave "It won't have any effect" and were not spent.
+  - Re-verified in play after these changes: all eight evolutions. No regression in Water Stone, Moon Stone, Rare Candy, HP Up, PP Up, Potion, Super Potion or Revive in the field. Items were not tested in battle.
+  - Verified in play, without the National Dex: before the fix, six of the eight did not evolve (Politoed and Slowking were not tried; the code gave them the same cause); all eight evolve after it and one item is spent. Metal Coat on Cyndaquil has no effect and is not spent. The party screen shows "No use." for Pokémon that can't evolve with it. GIVE still works (Metal Coat on Cyndaquil).
+  - Not tested: hold effects in battle (that code and data are unchanged).
+  - Verified in data: before the post-game, only Up-Grade can be obtained (held by wild Porygon, Route 10). King's Rock, Metal Coat, Dragon Scale and another Up-Grade are item balls on Five to Seven Island. The Deep Sea items and Clamperl can't be obtained. Moving them earlier is a separate balance decision.
+  - Left: close once confirmed in an end-to-end playtest.
 - Added: 2026-12-22
+- Last updated: 2026-12-22
 
 ## [BG-11] Pokédex rewards broken since KANTO_DEX_COUNT became 251 (Oak's rating, diploma, Trainer Card star)
 - Status: Open

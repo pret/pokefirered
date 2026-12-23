@@ -81,10 +81,14 @@ Format per entry:
 
 ## [AW-7] Early-game progression & content rebalance
 - Source: ad-hoc
-- Status: In progress (early game through Cerulean/Celadon)
+- Status: In progress (early game through Koga)
 - Context: All starters added (Johto + Hoenn, dee3286). Encounter tables revised through Pokémon Tower / Power Plant (encounter-tables branch). Wild held items added to rare encounter slots (333c6c7). Early game reworked through Cerulean (0746497), with XP/difficulty curves (cfd51db41, 8b095e5). Mt Moon Rockets/fossils changed (c559f23, 7b7bb21). Mart offerings, Celadon Dept, and Game Corner tweaked (be89eac, 013ca14). Map collision fixes in Viridian Forest, Mt Moon, and others (0da8512, 3c006ca). Wild grass tables: early routes adjusted (c3f27fec3), Routes 12-18 and 21 reworked (519942484, PR 4). BR-4 has the full inventory.
-- Remaining: Extend the difficulty curve and rework past Cerulean. Playtest the Mt Moon fossil fix and the level balance of the new Route 12-18 and 21 tables.
-- Last updated: 2026-12-22
+  - Lt. Surge to Erika (397ceb0b7): trainer levels raised and teams varied. de7747195 switches Surge and Erika to `ITEM_CUSTOM_MOVES` in trainers.h, without which the branch did not build.
+  - Erika to Koga (branch `adjustments-to-early-game-curve`, dbe62b6a3 and the commit after it): all 96 trainers (98 parties) in the Rocket Hideout, Pokémon Tower (Kanto rival parties included), Routes 12-18 and the Fuchsia Gym changed in src/data/trainer_parties.h. Average ace per area went from L21-34 to L31-40, with fewer Pokémon per team and Johto species added. Teams still match the trainers' dialogue. Koga himself is unchanged.
+  - Exp for that segment went from 144.6k to 162.9k (+13%). The xp_curve model puts a party of four at L41.7 before Koga (was L40.8).
+  - Verified in play from three badge 4 saves (Cyndaquil, Squirtle, Bulbasaur): no losses, Koga beaten first try in 10-16 turns at an average of L41. The party's lead over the trainers' aces fell from +8 to +11 levels to about +2 to +4. The final build was replayed on the Hideout (B1F, B2F), Routes 12-18 and the gym, but not against Koga.
+- Remaining: Extend the difficulty curve past Koga: Silph Co. trainers still average an ace of L29 and the Saffron Gym L34. Eleven Vs. Seeker rematch parties on Routes 12-18, unlocked on reaching Fuchsia, are now weaker than the first battle (L27-33 against L33-38). Wild levels on Routes 12-18 (L18-29) are now well below the trainers. Playtest the Mt Moon fossil fix and the level balance of the new Route 12-18 and 21 tables.
+- Last updated: 2026-12-23
 
 ## [AW-8] QoL batch
 - Source: ad-hoc

@@ -5873,11 +5873,7 @@ u8 GetNumberOfRelearnableMoves(struct Pokemon *mon)
 
 u16 SpeciesToPokedexNum(u16 species)
 {
-    species = SpeciesToNationalPokedexNum(species);
-
-    if (!IsNationalPokedexEnabled() && species > KANTO_SPECIES_END)
-        return 0xFFFF;
-    return species;
+    return SpeciesToNationalPokedexNum(species);
 }
 
 void ClearBattleMonForms(void)

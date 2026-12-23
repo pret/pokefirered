@@ -255,7 +255,7 @@
       "x": 14,
       "y": 26,
       "elevation": 0,
-      "var": "VAR_MAP_SCENE_VERMILION_CITY",
+      "var": "VAR_TEMP_2",
       "var_value": "0",
       "script": "VermilionCity_EventScript_GymEntrance"
     }

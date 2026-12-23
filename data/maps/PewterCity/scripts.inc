@@ -843,6 +843,7 @@ PewterCity_Movement_WalkInPlaceLeft::
 	step_end
 
 PewterCity_EventScript_GymEntrance::
+	goto_if_set FLAG_DEFEATED_BROCK, EventScript_ReleaseEnd
 	lock
 	applymovement LOCALID_PEWTER_GYMKEEPER, PewterCity_Mov_GuardHalt
 	applymovement LOCALID_PLAYER, PewterCity_Mov_PlayerStepBack

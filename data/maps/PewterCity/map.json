@@ -249,7 +249,7 @@
       "x": 15,
       "y": 17,
       "elevation": 3,
-      "var": "VAR_MAP_SCENE_PEWTER_CITY",
+      "var": "VAR_TEMP_2",
       "var_value": "0",
       "script": "PewterCity_EventScript_GymEntrance"
     }

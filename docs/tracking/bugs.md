@@ -42,7 +42,7 @@ Format per entry:
 - Last updated: 2026-12-22
 
 ## [BG-4] Johto/Hoenn evolutions are always cancelled before the National Dex (incl. Johto/Hoenn starters)
-- Status: Open
+- Status: Needs testing
 - Severity: High
 - Repro:
   1. New game. At Oak's lab, pick JOHTO and take Cyndaquil (or any Johto or Hoenn starter).
@@ -57,7 +57,16 @@ Format per entry:
   - Remove the auto-cancel blocks at evolution_scene.c:641 and :1099, or replace `> SPECIES_MEW` with a check against the dex that is actually enabled. Commit 123d79ec1 already widened `KANTO_DEX_COUNT` to Celebi.
   - Because Hoenn starters are offered, gating on Johto alone still leaves Treecko, Torchic and Mudkip broken. Removing the block is the simplest fix.
   - Review pokemon.c:5166 and :5878 at the same time.
+- Fix (commit c12f89c1d, branch `bug/national-dex-evolutions-broken`): evolutions no longer check the National Dex. The National Dex itself still unlocks after the League; enabling it from the start was rejected because it blocks the first Elite Four visit (data/maps/IndigoPlateau_PokemonCenter_1F/scripts.inc:8) and opens the Sevii post-game early.
+  - src/evolution_scene.c: removed the auto-cancel blocks from `Task_EvolutionScene` and `Task_TradeEvolutionScene`.
+  - src/party_menu.c: removed `MonCanEvolve`. It let Johto stone evolutions through to the scene, which cancelled them after the stone was spent.
+  - src/pokemon.c:5874: `SpeciesToPokedexNum` always returns the national number, so the summary screen and Hall of Fame no longer show "???" above 151.
+  - Verified, same inputs before and after the fix, without the National Dex: Rare Candy on Cyndaquil L38 (existing run 2 save) and Treecko L17 gave no evolution before, Quilava and Grovyle after. Moon Stone on Eevee was spent with no evolution before, Umbreon after. Cyndaquil's summary number was "???" before, 155 after.
+  - Verified in code: seen/caught flags were never gated, so the "may not register" hypothesis above is wrong. Hoenn species stay hidden in the Pokédex list until the National Dex; accepted for now.
+  - Not tested: evolution after a battle, the trade scene and the Hall of Fame screen. No evolution uses a trade method since 5bf7cadf8, so the trade scene and the check at src/pokemon.c:5166 (left as is) are unreachable.
+  - Left: close once confirmed in an end-to-end playtest.
 - Added: 2026-12-22
+- Last updated: 2026-12-22
 
 ## [BG-5] Rival uses Kanto-starter teams from Pokémon Tower onward when the player chose Johto/Hoenn
 - Status: Open
@@ -75,20 +84,28 @@ Format per entry:
 - Added: 2026-12-22
 
 ## [BG-6] Gym gatekeeper party limit never triggers at Vermilion and Celadon (and likely Cerulean)
-- Status: Open
+- Status: Needs testing
 - Severity: Med
 - Repro:
-  1. Get HM01 from the S.S. Anne captain. This is required to reach the Vermilion gym.
+  1. Get HM01 from the S.S. Anne captain (this advances `VAR_MAP_SCENE_VERMILION_CITY`). It is not required to reach the Vermilion gym; see the correction below.
   2. Walk to the Vermilion Gym door with 4 or more Pokémon in the party.
   3. Same for Celadon (limit 4) with 5 or more Pokémon.
 - Expected / Actual: Expected: the gatekeeper stops you and asks you to deposit down to 3 (Vermilion) or 4 (Celadon). Actual: you walk straight in. This was observed at Vermilion in run 2 with 4 Pokémon. After that I kept to the limits voluntarily.
 - Suspected cause:
-  - Verified: the Vermilion trigger (data/maps/VermilionCity/map.json, coord event at 14,26) fires only when `VAR_MAP_SCENE_VERMILION_CITY == 0`. data/maps/SSAnne_CaptainsOffice/scripts.inc:21 sets that var to 1, then SSAnne_Exterior/scripts.inc:26 sets it to 2 and VermilionCity/scripts.inc:14 sets it to 3. You need the Captain's Cut before you can reach the gym, so the trigger can never fire.
+  - Verified: the Vermilion trigger (data/maps/VermilionCity/map.json, coord event at 14,26) fires only when `VAR_MAP_SCENE_VERMILION_CITY == 0`. data/maps/SSAnne_CaptainsOffice/scripts.inc:21 sets that var to 1, then SSAnne_Exterior/scripts.inc:26 sets it to 2 and VermilionCity/scripts.inc:14 sets it to 3. So the trigger works only until the Captain's scene, and never after it.
   - Verified: the Celadon trigger (data/maps/CeladonCity/map.json, coord event at 11,31) also keys on `VAR_MAP_SCENE_VERMILION_CITY == 0`, which looks like a copy-paste. By Celadon the var is 3.
   - Verified in code, not observed in play: the Cerulean trigger (CeruleanCity/map.json, 31,22) keys on `VAR_MAP_SCENE_CERULEAN_CITY_RIVAL == 0`, and CeruleanCity/scripts.inc:56 sets that var to 1 after the rival battle. That battle normally comes before Misty. My parties were at 3 or fewer there, so I couldn't see it happen.
   - Pewter's trigger, on `VAR_MAP_SCENE_PEWTER_CITY`, worked in run 2.
+  - Correction, verified: Cut is not needed to reach Lt. Surge. Commit 662238d4b removed Vermilion's only Cut tree (19,24). On a save from before the S.S. Anne, with no Cut in the party, the player walked to the gym and the gatekeeper worked. Surge before the S.S. Anne is intended (user decision, 2026-12-22).
+  - Verified in code: the Vermilion and Cerulean triggers also never check the leader, so beating Surge before the S.S. Anne, or Misty before the rival, leaves the gatekeeper stopping you after the win.
   - Related: AW-6 (gym challenge rules; League Officials added in face3e4).
-- Proposed fix: give each gatekeeper trigger a var that nothing else writes. Either add one new var per city or a shared `VAR_GYM_GATE_*`, or use the trigger's own var-value pair and check the badge flag inside the script. Re-test all four gates: Pewter 2, Cerulean 3, Vermilion 3, Celadon 4.
+- Fix (commit 42d86d0b9, branch `bug/gym-gatekeeper-party-limit`): all four triggers now use `VAR_TEMP_2 == 0`, as the gym exit blockers do, and each `*_EventScript_GymEntrance` starts with `goto_if_set FLAG_DEFEATED_<LEADER>, EventScript_ReleaseEnd`. No new save data.
+  - Related fix (commit f86f2135a): removed the three remaining Cut trees in Celadon Gym. They walled off Erika while the exit blocker kept the player inside, so entering without Cut trapped the player.
+  - Verified in play: after beating each leader, all four gatekeepers let the player back in without stopping them. With the leader unbeaten, Vermilion refused a party of 4 and admitted 3, and Cerulean admitted 3. Erika can be reached without Cut on a fresh entry.
+  - Verified with a temporary build without the flag check, on saves with the story vars already advanced: all four gatekeepers fired.
+  - Extension (commit b657f42bd): added the missing officials at Fuchsia (Koga) and Saffron (Sabrina), limit 4 each, with the same trigger and flag check. Saffron's official uses `FLAG_HIDE_SAFFRON_CIVILIANS`, so he appears once Silph Co. is cleared and the Rocket grunt leaves the gym door.
+    - Verified in play: both refuse 5, admit 4, and let a party of 5 back in after the leader is beaten. The unbeaten Saffron cases used a temporary build with that gym's exit blocker disabled, to walk out of a save made inside.
+  - Left: see refusals in play at Pewter (3+ Pokémon), Cerulean (4+) and Celadon (5+). Close once confirmed in an end-to-end playtest.
 - Added: 2026-12-22
 
 ## [BG-7] Fuchsia Mart sells Safari Balls for ₽0
@@ -129,6 +146,39 @@ Format per entry:
 - Expected / Actual: Expected: "Foe FLAAFFY used TACKLE!". Actual: every later message read "Foe Bad EGG …", for example "NIDOQUEEN's POISON POINT poisoned Foe Bad EGG!". The HP box still said FLAAFFY. A replay where Surge used Super Potion and then Full Heal on a poisoned Flaaffy didn't show it, and Erika's, Koga's and Sabrina's Hyper Potions never showed it either.
 - Suspected cause: hypothesis. Battle message names come from `GetMonData(…, MON_DATA_NICKNAME)` on gEnemyParty. "Bad EGG" means that mon's box checksum failed, so something wrote to gEnemyParty[n] without recomputing the checksum around the AI item use. No dev change I reviewed touches that path, so this may be a vanilla timing issue made visible by the new AI items.
 - Proposed fix: reproduce first, then add a debug check of the enemy mon's checksum after the AI's item use (`HandleAction_UseItem` / opponent `SetMonData`).
+- Added: 2026-12-22
+
+## [BG-10] Held-item evolutions can't be triggered (King's Rock, Metal Coat, Dragon Scale, Up-Grade, Deep Sea items)
+- Status: Open
+- Severity: Med
+- Repro (from code, not observed in play):
+  1. Get a King's Rock and a Poliwhirl.
+  2. In the bag, choose USE on the King's Rock.
+- Expected / Actual: Expected: pick Poliwhirl and it evolves into Politoed. Actual: Oak's "this isn't the time to use that" message.
+- Suspected cause:
+  - Verified in code: commit 5bf7cadf8 changed these from trade evolutions to `EVO_ITEM` in src/data/pokemon/evolution.h, but the items were not made usable. In src/data/items.json all six are still `ITEM_TYPE_BAG_MENU` with `FieldUseFunc_OakStopsYou`.
+  - Verified in code: they have no entry in `gItemEffectTable` (src/data/pokemon/item_effects.h), and `IS_POKEMON_ITEM` (include/constants/items.h:462) stops at the last berry, below these item IDs.
+  - Affected: Politoed, Slowking, Steelix, Scizor, Kingdra, Porygon2, Huntail, Gorebyss.
+- Proposed fix:
+  - Set the six items to `ITEM_TYPE_PARTY_MENU` with `FieldUseFunc_EvoItem`, like the Sun Stone.
+  - Give them an `ITEM4_EVO_STONE` effect. `gItemEffectTable` is indexed by `item - ITEM_POTION`, so either extend it and `IS_POKEMON_ITEM` or special-case these items. Check every user of both, including the battle AI.
+  - Check that they still work as held items.
+- Added: 2026-12-22
+
+## [BG-11] Pokédex rewards broken since KANTO_DEX_COUNT became 251 (Oak's rating, diploma, Trainer Card star)
+- Status: Open
+- Severity: Low
+- Repro (from code, not observed in play):
+  1. Catch between 150 and 249 species with national numbers up to 251.
+  2. Ask Prof. Oak to rate the Pokédex.
+- Expected / Actual: Expected: a rating that matches the count. Actual: the "fewer than 10" text.
+- Suspected cause:
+  - Verified in code: commit 123d79ec1 set `KANTO_DEX_COUNT` to `NATIONAL_DEX_CELEBI` (include/constants/pokedex.h:425). `GetProfOaksRatingMessageByCount` (src/prof_pc.c) has tiers only up to 150, then checks for exactly 250 or 251. Everything between falls through to `PokedexRating_Text_LessThan10` (src/prof_pc.c:103).
+  - Verified in code: at exactly 250 it still exempts only Mew.
+  - Verified in code: `HasAllKantoMons` (src/pokedex.c:110) now needs numbers 1-250, including Mew, Lugia and Ho-Oh. It gates the Celadon diploma (data/maps/CeladonCity_Condominiums_3F/scripts.inc:19) and a Trainer Card star (src/trainer_card.c:850).
+- Proposed fix: decide first whether these rewards should cover 151 or 251 species.
+  - 151: use a separate constant for them and leave `KANTO_DEX_COUNT` for the Pokédex display.
+  - 251: add rating tiers from 150 to 250 and exclude the unobtainable mythicals.
 - Added: 2026-12-22
 
 ## Closed

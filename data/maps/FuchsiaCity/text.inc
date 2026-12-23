@@ -110,3 +110,16 @@ FuchsiaCity_Text_MyFatherIsGymLeader::
     .string "I'm training to use POISON POKéMON\n"
     .string "as well as my father.$"
 
+FuchsiaCity_Text_GymGateKeeper_Halt::
+    .string "OFFICIAL: Halt!\p"
+    .string "KOGA accepts challenges from\n"
+    .string "trainers carrying no more than\p"
+    .string "4 POKéMON in their party.$"
+
+FuchsiaCity_Text_GymGateKeeper_Deny::
+    .string "Please deposit your extra POKéMON\n"
+    .string "at a PC and return.$"
+
+FuchsiaCity_Text_GymGateKeeper_Allow::
+    .string "You're all set. Good luck\n"
+    .string "in the FUCHSIA CITY GYM!$"

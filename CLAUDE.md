@@ -9,6 +9,7 @@ Build with `make` from the repo root.
 - `dev` is the integration branch. Branch new work from `dev` and merge back into it.
 - `master` is the unmodified pret clone (4f5fe2a). Never base work on it.
 - At the start of a session, check the base: if `git merge-base HEAD dev` prints 4f5fe2a…, the branch is based on `master`, not `dev`. Stop and tell the user before making changes.
+- When opening a PR, target `dev` and use `.github/pull_request_template.md` as the body. Fill in every section, and list anything you didn't test under "Not tested".
 
 # How to behave
 

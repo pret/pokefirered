@@ -215,6 +215,7 @@ gScriptCmdTable::
 	.4byte ScrCmd_getbraillestringwidth          @ 0xd3
 	.4byte ScrCmd_bufferitemnameplural           @ 0xd4
 	.4byte ScrCmd_checkgympartylimit			 @ 0xd5
+	.4byte ScrCmd_checkgymlevelcap               @ 0xd6
 
 gScriptCmdTableEnd::
 	.4byte ScrCmd_nop

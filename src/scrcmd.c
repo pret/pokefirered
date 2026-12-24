@@ -2287,3 +2287,58 @@ bool8 ScrCmd_checkgympartylimit(struct ScriptContext * ctx)
 
     return FALSE;
 }
+
+// One below the level of the gym leader's strongest Pokemon
+static u8 GetGymLevelCap(u16 trainerId)
+{
+    struct TrainerParty trainerParty;
+    u8 level;
+    u8 maxLevel = 0;
+    u8 i;
+
+    GetTrainerParty(trainerId, &trainerParty);
+    for (i = 0; i < trainerParty.partySize; i++)
+    {
+        switch (trainerParty.partyFlags)
+        {
+        case F_TRAINER_PARTY_CUSTOM_MOVESET:
+            level = trainerParty.party.NoItemCustomMoves[i].lvl;
+            break;
+        case F_TRAINER_PARTY_HELD_ITEM:
+            level = trainerParty.party.ItemDefaultMoves[i].lvl;
+            break;
+        case F_TRAINER_PARTY_CUSTOM_MOVESET | F_TRAINER_PARTY_HELD_ITEM:
+            level = trainerParty.party.ItemCustomMoves[i].lvl;
+            break;
+        default:
+            level = trainerParty.party.NoItemDefaultMoves[i].lvl;
+            break;
+        }
+        if (level > maxLevel)
+            maxLevel = level;
+    }
+    return maxLevel - 1;
+}
+
+bool8 ScrCmd_checkgymlevelcap(struct ScriptContext * ctx)
+{
+    u16 trainerId = VarGet(ScriptReadHalfword(ctx));
+    u8 levelCap = GetGymLevelCap(trainerId);
+    u8 i;
+
+    VarSet(VAR_0x8001, levelCap);
+    VarSet(VAR_RESULT, TRUE);
+
+    if (FlagGet(FLAG_SYS_HARD_MODE))
+    {
+        for (i = 0; i < PARTY_SIZE; i++)
+        {
+            if (GetMonData(&gPlayerParty[i], MON_DATA_SANITY_HAS_SPECIES, NULL)
+             && !GetMonData(&gPlayerParty[i], MON_DATA_SANITY_IS_EGG, NULL)
+             && GetMonData(&gPlayerParty[i], MON_DATA_LEVEL, NULL) > levelCap)
+                VarSet(VAR_RESULT, FALSE);
+        }
+    }
+
+    return FALSE;
+}

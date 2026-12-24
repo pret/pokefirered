@@ -847,17 +847,26 @@ PewterCity_EventScript_GymEntrance::
 	lock
 	applymovement LOCALID_PEWTER_GYMKEEPER, PewterCity_Mov_GuardHalt
 	applymovement LOCALID_PLAYER, PewterCity_Mov_PlayerStepBack
+	checkgympartylimit TRAINER_LEADER_BROCK
+	buffernumberstring STR_VAR_1, VAR_0x8001
 	msgbox PewterCity_Text_GymGateKeeper_Halt, MSGBOX_DEFAULT
 	delay 20
+	checkgymlevelcap TRAINER_LEADER_BROCK
+	goto_if_eq VAR_RESULT, FALSE, PewterCity_EventScript_GymGateKeeperDenyLevel
 	checkgympartylimit TRAINER_LEADER_BROCK
 	compare VAR_RESULT, 1
 	goto_if_eq PewterGymGateKeeperAllowEntry
 	// else block the player from entering
 	msgbox PewterCity_Text_GymGateKeeper_Deny, MSGBOX_DEFAULT
+PewterCity_EventScript_GymGateKeeperTurnAway::
 	applymovement LOCALID_PEWTER_GYMKEEPER, PewterCity_Mov_GuardReset
 	waitmovement LOCALID_PEWTER_GYMKEEPER
 	release
 	end
+
+PewterCity_EventScript_GymGateKeeperDenyLevel::
+	call EventScript_GymLevelCapDeny
+	goto PewterCity_EventScript_GymGateKeeperTurnAway
 
 PewterCity_Mov_GuardFacePlayer::
 	faceplayer

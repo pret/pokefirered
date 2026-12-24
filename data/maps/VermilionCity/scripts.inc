@@ -270,17 +270,26 @@ VermilionCity_EventScript_GymEntrance::
 	lock
 	applymovement LOCALID_VERMILLION_GYMKEEPER, VermilionCity_Mov_GuardHalt
 	applymovement LOCALID_PLAYER, VermilionCity_Mov_PlayerStepBack
+	checkgympartylimit TRAINER_LEADER_LT_SURGE
+	buffernumberstring STR_VAR_1, VAR_0x8001
 	msgbox VermilionCity_Text_GymGateKeeper_Halt, MSGBOX_DEFAULT
 	delay 20
+	checkgymlevelcap TRAINER_LEADER_LT_SURGE
+	goto_if_eq VAR_RESULT, FALSE, VermilionCity_EventScript_GymGateKeeperDenyLevel
 	checkgympartylimit TRAINER_LEADER_LT_SURGE
 	compare VAR_RESULT, 1
 	goto_if_eq VermilionGymGateKeeperAllowEntry
 	// else block the player from entering
 	msgbox VermilionCity_Text_GymGateKeeper_Deny, MSGBOX_DEFAULT
+VermilionCity_EventScript_GymGateKeeperTurnAway::
 	applymovement LOCALID_VERMILLION_GYMKEEPER, VermilionCity_Mov_GuardReset
 	waitmovement LOCALID_VERMILLION_GYMKEEPER
 	release
 	end
+
+VermilionCity_EventScript_GymGateKeeperDenyLevel::
+	call EventScript_GymLevelCapDeny
+	goto VermilionCity_EventScript_GymGateKeeperTurnAway
 
 VermilionCity_Mov_GuardFacePlayer::
 	faceplayer

@@ -111,3 +111,16 @@ ViridianCity_Text_GymSign::
 ViridianCity_Text_GymDoorsAreLocked::
     .string "VIRIDIAN GYM's doors are locked…$"
 
+ViridianCity_Text_GymGateKeeper_Halt::
+    .string "OFFICIAL: Halt!\p"
+    .string "The LEADER accepts challenges from\n"
+    .string "trainers carrying no more than\p"
+    .string "{STR_VAR_1} POKéMON in their party.$"
+
+ViridianCity_Text_GymGateKeeper_Deny::
+    .string "Please deposit your extra POKéMON\n"
+    .string "at a PC and return.$"
+
+ViridianCity_Text_GymGateKeeper_Allow::
+    .string "You're all set. Good luck\n"
+    .string "in the VIRIDIAN CITY GYM!$"

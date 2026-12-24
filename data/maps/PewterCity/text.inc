@@ -156,7 +156,7 @@ PewterCity_Text_GymGateKeeper_Halt::
     .string "OFFICIAL: Halt!\p"
     .string "BROCK accepts challenges from\n"
     .string "trainers carrying no more than\p"
-    .string "2 POKéMON in their party.$"
+    .string "{STR_VAR_1} POKéMON in their party.$"
 
 PewterCity_Text_GymGateKeeper_Deny::
     .string "Please deposit your extra POKéMON\n"

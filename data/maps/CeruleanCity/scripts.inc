@@ -380,17 +380,26 @@ CeruleanCity_EventScript_GymEntrance::
 	lock
 	applymovement LOCALID_CERULEAN_GYMKEEPER, CeruleanCity_Mov_GuardHalt
 	applymovement LOCALID_PLAYER, CeruleanCity_Mov_PlayerStepBack
+	checkgympartylimit TRAINER_LEADER_MISTY
+	buffernumberstring STR_VAR_1, VAR_0x8001
 	msgbox CeruleanCity_Text_GymGateKeeper_Halt, MSGBOX_DEFAULT
 	delay 20
+	checkgymlevelcap TRAINER_LEADER_MISTY
+	goto_if_eq VAR_RESULT, FALSE, CeruleanCity_EventScript_GymGateKeeperDenyLevel
 	checkgympartylimit TRAINER_LEADER_MISTY
 	compare VAR_RESULT, 1
 	goto_if_eq CeruleanGymGateKeeperAllowEntry
 	// else block the player from entering
 	msgbox CeruleanCity_Text_GymGateKeeper_Deny, MSGBOX_DEFAULT
+CeruleanCity_EventScript_GymGateKeeperTurnAway::
 	applymovement LOCALID_CERULEAN_GYMKEEPER, CeruleanCity_Mov_GuardReset
 	waitmovement LOCALID_CERULEAN_GYMKEEPER
 	release
 	end
+
+CeruleanCity_EventScript_GymGateKeeperDenyLevel::
+	call EventScript_GymLevelCapDeny
+	goto CeruleanCity_EventScript_GymGateKeeperTurnAway
 
 CeruleanCity_Mov_GuardFacePlayer::
 	faceplayer

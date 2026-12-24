@@ -49,8 +49,8 @@ on from the same frame. Quote commands that take an argument ("goto 6,8").
   milestone NAME      party and Trainer Card screenshots, in-game save and .sav
   log TEXT            add a line to the run's LOG.md
   grind LEVEL         battle wild Pokemon here until the lead reaches LEVEL
-  intro NAME RIVAL [GIRL]
-                      after `new`: play Oak's introduction up to the bedroom
+  intro NAME RIVAL [GIRL] [HARD]
+                      after `new`: play Oak's introduction up to the bedroom, in Normal Mode or Hard Mode
   type NAME           enter a name on the naming screen and confirm it
   nickname NAME       accept an offer to nickname a Pokemon (`fight` or B declines)
   save [FILE]         save in-game, and export the cartridge save to FILE
@@ -1745,9 +1745,10 @@ class Game:
             self.run(100)
         print('named', name)
 
-    def intro(self, name, rival, gender='BOY'):
-        """From power-on to the bedroom. Every default answer is the one we want."""
-        names, girl = [name, rival], gender.upper() == 'GIRL'
+    def intro(self, name, rival, *options):
+        """From power-on to the bedroom. Every default answer is the one we want, except for the options."""
+        options = [o.upper() for o in options]
+        names, girl, hard = [name, rival], 'GIRL' in options, 'HARD' in options
         for _ in range(600):
             if self.free():
                 return print('in the bedroom')
@@ -1759,6 +1760,10 @@ class Game:
                 self.run(20)
                 self.tap('DOWN')
                 girl = False
+            if hard and self.in_overworld() and self.choosing() == 'Task_MultichoiceMenu_HandleInput':
+                self.run(20)
+                self.tap('DOWN')
+                hard = False
             self.tap('A')
             self.run(30)
         print('the intro did not finish; take a screenshot')

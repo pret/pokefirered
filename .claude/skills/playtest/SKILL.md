@@ -64,7 +64,7 @@ When extending `playtest.py`:
    ```
 
    `sav NAME` and `save NAME` use the current run's folder (see Run folder below).
-   Make one with `new "intro NAME RIVAL [GIRL]"`, then `save FILE`.
+   Make one with `new "intro NAME RIVAL [GIRL] [HARD]"`, then `save FILE`.
 
 3. **Play.** Each call resumes where the last one stopped:
 
@@ -96,7 +96,7 @@ When extending `playtest.py`:
 | Heal | `heal`: at a Pokemon Center, or from the bag inside an unbeaten gym |
 | Train | `clear` first; then `gym MAP` for the limit, and `train LEVEL` where wild Pokemon live |
 | Keep someone out of the lead | `bench NAME` (HM users, catches you will not raise) |
-| New game | `new "intro NAME RIVAL [GIRL]"` ends in the bedroom |
+| New game | `new "intro NAME RIVAL [GIRL] [HARD]"` ends in the bedroom |
 | Name something | `type NAME` on the naming screen; `nickname NAME` after a catch |
 | Shop | in a Mart: `shop` lists the stock, `buy POTION*4 ANTIDOTE` |
 | Items | `bag`; `use POTION 1` in the field or in battle |

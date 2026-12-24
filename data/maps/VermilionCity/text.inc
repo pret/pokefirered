@@ -133,7 +133,7 @@ VermilionCity_Text_GymGateKeeper_Halt::
     .string "OFFICIAL: Halt!\p"
     .string "LT. SURGE accepts challenges from\n"
     .string "trainers carrying no more than\p"
-    .string "3 POKéMON in their party.$"
+    .string "{STR_VAR_1} POKéMON in their party.$"
 
 VermilionCity_Text_GymGateKeeper_Deny::
     .string "Please deposit your extra POKéMON\n"

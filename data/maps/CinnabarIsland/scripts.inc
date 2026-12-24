@@ -350,3 +350,57 @@ CinnabarIsland_EventScript_GymSign::
 	msgbox CinnabarIsland_Text_GymSign
 	releaseall
 	end
+
+CinnabarIsland_EventScript_GymEntrance::
+	goto_if_set FLAG_DEFEATED_BLAINE, EventScript_ReleaseEnd
+	lock
+	applymovement LOCALID_CINNABAR_GYMKEEPER, CinnabarIsland_Mov_GuardHalt
+	applymovement LOCALID_PLAYER, CinnabarIsland_Mov_PlayerStepBack
+	checkgympartylimit TRAINER_LEADER_BLAINE
+	buffernumberstring STR_VAR_1, VAR_0x8001
+	msgbox CinnabarIsland_Text_GymGateKeeper_Halt, MSGBOX_DEFAULT
+	delay 20
+	checkgymlevelcap TRAINER_LEADER_BLAINE
+	goto_if_eq VAR_RESULT, FALSE, CinnabarIsland_EventScript_GymGateKeeperDenyLevel
+	checkgympartylimit TRAINER_LEADER_BLAINE
+	goto_if_eq VAR_RESULT, TRUE, CinnabarIsland_EventScript_GymGateKeeperAllowEntry
+	msgbox CinnabarIsland_Text_GymGateKeeper_Deny, MSGBOX_DEFAULT
+CinnabarIsland_EventScript_GymGateKeeperTurnAway::
+	applymovement LOCALID_CINNABAR_GYMKEEPER, CinnabarIsland_Mov_GuardReset
+	waitmovement LOCALID_CINNABAR_GYMKEEPER
+	release
+	end
+
+CinnabarIsland_EventScript_GymGateKeeperDenyLevel::
+	call EventScript_GymLevelCapDeny
+	goto CinnabarIsland_EventScript_GymGateKeeperTurnAway
+
+CinnabarIsland_EventScript_GymGateKeeperAllowEntry::
+	msgbox CinnabarIsland_Text_GymGateKeeper_Allow, MSGBOX_DEFAULT
+	applymovement LOCALID_CINNABAR_GYMKEEPER, CinnabarIsland_Mov_GuardReset
+	waitmovement LOCALID_CINNABAR_GYMKEEPER
+	applymovement LOCALID_PLAYER, CinnabarIsland_Mov_PlayerEnterGym
+	waitmovement LOCALID_PLAYER
+	release
+	end
+
+CinnabarIsland_Mov_GuardHalt:
+	face_left
+	walk_left
+	face_down
+	step_end
+
+CinnabarIsland_Mov_PlayerStepBack:
+	walk_down
+	face_up
+	step_end
+
+CinnabarIsland_Mov_GuardReset:
+	face_right
+	walk_right
+	face_down
+	step_end
+
+CinnabarIsland_Mov_PlayerEnterGym:
+	walk_up
+	step_end

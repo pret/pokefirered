@@ -451,6 +451,7 @@ const u8 gText_Cute[] = _("CUTE");
 const u8 gText_Smart[] = _("SMART");
 const u8 gText_Tough[] = _("TOUGH");
 const u8 gText_Normal[] = _("NORMAL");
+const u8 gText_Hard[] = _("HARD");
 const u8 gText_Black[] = _("BLACK");
 const u8 gText_Pink[] = _("PINK");
 const u8 gText_Sepia[] = _("SEPIA");

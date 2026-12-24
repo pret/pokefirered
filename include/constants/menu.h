@@ -70,6 +70,7 @@
 #define MULTICHOICE_JOIN_OR_LEAD                               63
 #define MULTICHOICE_TRAINER_TOWER_MODE                         64
 #define MULTICHOICE_STARTER_REGION                             65
+#define MULTICHOICE_GAME_MODE                                  66
 
 #define MULTICHOICE_NONE                                      255
 

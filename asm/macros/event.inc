@@ -1640,6 +1640,14 @@
 	.2byte \id
 	.endm
 
+	@ In Hard Mode, sets VAR_RESULT to FALSE if a Pokemon in the player's party is above the level cap for
+	@ the gym leader: one below the leader's strongest Pokemon. Otherwise sets it to TRUE.
+	@ VAR_0x8001 is set to the level cap. id is the trainer ID of the gym leader, as in checkgympartylimit
+	.macro checkgymlevelcap id:req
+	.byte 0xd6
+	.2byte \id
+	.endm
+
 
 @ Supplementary
 

@@ -10,6 +10,7 @@
 #include "graphics.h"
 #include "help_system.h"
 #include "item.h"
+#include "event_data.h"
 #include "item_menu.h"
 #include "item_menu_icons.h"
 #include "item_use.h"
@@ -1343,7 +1344,14 @@ static void OpenContextMenu(u8 taskId)
     {
     case ITEMMENULOCATION_BATTLE:
     case ITEMMENULOCATION_TTVSCR_STATUS:
-        if (gSpecialVar_ItemId == ITEM_BERRY_POUCH)
+        if (gBagMenuState.location == ITEMMENULOCATION_BATTLE
+         && FlagGet(FLAG_SYS_HARD_MODE)
+         && ItemId_GetPocket(gSpecialVar_ItemId) != POCKET_POKE_BALLS)
+        {
+            sContextMenuItemsPtr = sContextMenuItems_Cancel;
+            sContextMenuNumItems = 1;
+        }
+        else if (gSpecialVar_ItemId == ITEM_BERRY_POUCH)
         {
             sContextMenuItemsBuffer[0] = ITEMMENUACTION_OPEN_BERRIES;
             sContextMenuItemsBuffer[1] = ITEMMENUACTION_CANCEL;

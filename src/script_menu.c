@@ -196,6 +196,11 @@ static const struct MenuAction sMultichoiceList_StarterRegion[] = {
     { gText_Hoenn }
 };
 
+static const struct MenuAction sMultichoiceList_GameMode[] = {
+    { gText_Normal },
+    { gText_Hard },
+};
+
 static const struct MenuAction sMultichoiceList_Excellent_NotSoBad[] = {
     { gText_Excellent },
     { gText_NotSoBad }
@@ -569,6 +574,7 @@ static const struct MultichoiceListStruct sMultichoiceLists[] = {
     [MULTICHOICE_JOIN_OR_LEAD]                               = MULTICHOICE(sMultichoiceList_JoinOrLead),
     [MULTICHOICE_TRAINER_TOWER_MODE]                         = MULTICHOICE(sMultichoiceList_TrainerTowerMode),
     [MULTICHOICE_STARTER_REGION]                             = MULTICHOICE(sMultichoiceList_StarterRegion),
+    [MULTICHOICE_GAME_MODE]                                  = MULTICHOICE(sMultichoiceList_GameMode),
 };
 
 // From Cool to Berries goes unused

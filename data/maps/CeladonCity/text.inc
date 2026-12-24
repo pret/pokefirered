@@ -116,7 +116,7 @@ CeladonCity_Text_GymGateKeeper_Halt::
     .string "OFFICIAL: Halt!\p"
     .string "ERIKA accepts challenges from\n"
     .string "trainers carrying no more than\p"
-    .string "4 POKéMON in their party.$"
+    .string "{STR_VAR_1} POKéMON in their party.$"
 
 CeladonCity_Text_GymGateKeeper_Deny::
     .string "Please deposit your extra POKéMON\n"

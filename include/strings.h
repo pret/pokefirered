@@ -748,6 +748,7 @@ extern const u8 gText_3F_2[];
 extern const u8 gText_4F_2[];
 extern const u8 gText_5F_2[];
 extern const u8 gText_Normal[];
+extern const u8 gText_Hard[];
 extern const u8 gText_Black[];
 extern const u8 gText_Pink[];
 extern const u8 gText_Sepia[];

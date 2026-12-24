@@ -73,3 +73,16 @@ CinnabarIsland_Text_IfYouHaveTriPassYouCanGoAgain::
     .string "VERMILION PORT.\p"
     .string "All right, thanks for your company!$"
 
+CinnabarIsland_Text_GymGateKeeper_Halt::
+    .string "OFFICIAL: Halt!\p"
+    .string "BLAINE accepts challenges from\n"
+    .string "trainers carrying no more than\p"
+    .string "{STR_VAR_1} POKéMON in their party.$"
+
+CinnabarIsland_Text_GymGateKeeper_Deny::
+    .string "Please deposit your extra POKéMON\n"
+    .string "at a PC and return.$"
+
+CinnabarIsland_Text_GymGateKeeper_Allow::
+    .string "You're all set. Good luck\n"
+    .string "in the CINNABAR ISLAND GYM!$"

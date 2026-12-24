@@ -31,17 +31,10 @@ Format per entry:
 - Dependencies: PF-2 (must decide interaction with Cerulean Cave's Flash-gated floors)
 - Added: 2026-09-11
 
-
 ## [PF-5] Character customization + female protagonist option
 - Objective: Add character customization at new game start, including a female player character option.
 - Priority: Med
 - Dependencies: Overworld/battle sprite sets, intro sequence
-- Added: 2026-09-11
-
-## [PF-6] Hard Mode option
-- Objective: Toggleable mode: no items in battle, Set battle style only, no XP from captures (the setting can't be turned on), level caps on gym leaders (level of that leader's strongest mon).
-- Priority: Med
-- Dependencies: AW-4 (XP on capture already exists as opt-in `FLAG_SYS_EXP_ON_CATCH`; Hard Mode should force it off and lock the GBA Kid toggle). AW-6 (gym challenge rules: the party-size limit already exists; level caps should layer onto the same gym-battle hook).
 - Added: 2026-09-11
 
 ## [PF-7] Nuzlocke Mode
@@ -49,7 +42,6 @@ Format per entry:
 - Priority: Low
 - Dependencies: PF-6
 - Added: 2026-09-11
-
 
 ## [PF-9] Review/tweak TM learnsets
 - Objective: Review and adjust which Pokémon learn which TMs.
@@ -68,7 +60,6 @@ Format per entry:
 - Priority: Low
 - Dependencies: None
 - Added: 2026-09-11
-
 
 ## [PF-13] Review/tweak/add abilities
 - Objective: Audit current abilities, tweak as needed, add new ones.

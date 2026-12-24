@@ -1459,9 +1459,15 @@ PalletTown_ProfessorOaksLab_EventScript_RightSignAlt::
 PalletTown_ProfessorOaksLab_EventScript_GBAKid::
 	lock
 	faceplayer
+	goto_if_set FLAG_SYS_HARD_MODE, PalletTown_ProfessorOaksLab_EventScript_GBAKid_HardMode
 	msgbox PalletTown_ProfessorOaksLab_Text_GBAKidChangeSetting, MSGBOX_YESNO
 	goto_if_eq VAR_RESULT, YES, PalletTown_ProfessorOaksLab_EventScript_GBAKid_ChangeSetting
 	msgbox PalletTown_ProfessorOaksLab_Text_GBAKidEnd
+	release
+	end
+
+PalletTown_ProfessorOaksLab_EventScript_GBAKid_HardMode::
+	msgbox PalletTown_ProfessorOaksLab_Text_GBAKidHardMode
 	release
 	end
 

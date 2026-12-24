@@ -413,5 +413,9 @@ PalletTown_ProfessorOaksLab_Text_GBAKidConfirmSettingOff::
 PalletTown_ProfessorOaksLab_Text_GBAKidConfirmSettingOn::
     .string "OK I've turned the setting on!$"
 
+PalletTown_ProfessorOaksLab_Text_GBAKidHardMode::
+    .string "Sup {PLAYER}! You're in HARD MODE,\n"
+    .string "so there's nothing I can change.$"
+
 PalletTown_ProfessorOaksLab_Text_GBAKidEnd::
     .string "Alright, go get 'em!$"

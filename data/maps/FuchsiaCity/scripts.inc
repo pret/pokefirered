@@ -143,15 +143,24 @@ FuchsiaCity_EventScript_GymEntrance::
 	lock
 	applymovement LOCALID_FUCHSIA_GYMKEEPER, FuchsiaCity_Mov_GuardHalt
 	applymovement LOCALID_PLAYER, FuchsiaCity_Mov_PlayerStepBack
+	checkgympartylimit TRAINER_LEADER_KOGA
+	buffernumberstring STR_VAR_1, VAR_0x8001
 	msgbox FuchsiaCity_Text_GymGateKeeper_Halt, MSGBOX_DEFAULT
 	delay 20
+	checkgymlevelcap TRAINER_LEADER_KOGA
+	goto_if_eq VAR_RESULT, FALSE, FuchsiaCity_EventScript_GymGateKeeperDenyLevel
 	checkgympartylimit TRAINER_LEADER_KOGA
 	goto_if_eq VAR_RESULT, TRUE, FuchsiaCity_EventScript_GymGateKeeperAllowEntry
 	msgbox FuchsiaCity_Text_GymGateKeeper_Deny, MSGBOX_DEFAULT
+FuchsiaCity_EventScript_GymGateKeeperTurnAway::
 	applymovement LOCALID_FUCHSIA_GYMKEEPER, FuchsiaCity_Mov_GuardReset
 	waitmovement LOCALID_FUCHSIA_GYMKEEPER
 	release
 	end
+
+FuchsiaCity_EventScript_GymGateKeeperDenyLevel::
+	call EventScript_GymLevelCapDeny
+	goto FuchsiaCity_EventScript_GymGateKeeperTurnAway
 
 FuchsiaCity_EventScript_GymGateKeeperAllowEntry::
 	msgbox FuchsiaCity_Text_GymGateKeeper_Allow, MSGBOX_DEFAULT

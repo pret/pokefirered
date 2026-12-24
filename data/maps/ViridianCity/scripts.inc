@@ -235,3 +235,57 @@ ViridianCity_EventScript_DoTutorialBattle::
 	giveitem ITEM_TEACHY_TV
 	msgbox ViridianCity_Text_WatchThatToLearnBasics
 	return
+
+ViridianCity_EventScript_GymEntrance::
+	goto_if_set FLAG_DEFEATED_LEADER_GIOVANNI, EventScript_ReleaseEnd
+	lock
+	applymovement LOCALID_VIRIDIAN_GYMKEEPER, ViridianCity_Mov_GuardHalt
+	applymovement LOCALID_PLAYER, ViridianCity_Mov_PlayerStepBack
+	checkgympartylimit TRAINER_LEADER_GIOVANNI
+	buffernumberstring STR_VAR_1, VAR_0x8001
+	msgbox ViridianCity_Text_GymGateKeeper_Halt, MSGBOX_DEFAULT
+	delay 20
+	checkgymlevelcap TRAINER_LEADER_GIOVANNI
+	goto_if_eq VAR_RESULT, FALSE, ViridianCity_EventScript_GymGateKeeperDenyLevel
+	checkgympartylimit TRAINER_LEADER_GIOVANNI
+	goto_if_eq VAR_RESULT, TRUE, ViridianCity_EventScript_GymGateKeeperAllowEntry
+	msgbox ViridianCity_Text_GymGateKeeper_Deny, MSGBOX_DEFAULT
+ViridianCity_EventScript_GymGateKeeperTurnAway::
+	applymovement LOCALID_VIRIDIAN_GYMKEEPER, ViridianCity_Mov_GuardReset
+	waitmovement LOCALID_VIRIDIAN_GYMKEEPER
+	release
+	end
+
+ViridianCity_EventScript_GymGateKeeperDenyLevel::
+	call EventScript_GymLevelCapDeny
+	goto ViridianCity_EventScript_GymGateKeeperTurnAway
+
+ViridianCity_EventScript_GymGateKeeperAllowEntry::
+	msgbox ViridianCity_Text_GymGateKeeper_Allow, MSGBOX_DEFAULT
+	applymovement LOCALID_VIRIDIAN_GYMKEEPER, ViridianCity_Mov_GuardReset
+	waitmovement LOCALID_VIRIDIAN_GYMKEEPER
+	applymovement LOCALID_PLAYER, ViridianCity_Mov_PlayerEnterGym
+	waitmovement LOCALID_PLAYER
+	release
+	end
+
+ViridianCity_Mov_GuardHalt:
+	face_right
+	walk_right
+	step_end
+
+ViridianCity_Mov_PlayerStepBack:
+	walk_right
+	face_left
+	step_end
+
+ViridianCity_Mov_GuardReset:
+	face_left
+	walk_left
+	face_down
+	step_end
+
+ViridianCity_Mov_PlayerEnterGym:
+	walk_left
+	face_up
+	step_end

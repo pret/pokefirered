@@ -100,7 +100,7 @@ When extending `playtest.py`:
 | Name something | `type NAME` on the naming screen; `nickname NAME` after a catch |
 | Shop | in a Mart: `shop` lists the stock, `buy POTION*4 ANTIDOTE` |
 | Items | `bag`; `use POTION 1` in the field or in battle |
-| Party order | `lead N` in the field, `switch N` in battle |
+| Party order | `lead N` in the field, `switch N` in battle. Walking puts the weakest member first, so prefer names: `lead`, `deposit`, `use ITEM` and `teach` take a species |
 | Save in-game | `save [FILE]`, which also exports a .sav |
 | Start menu screens | `menu card` (or pokedex, pokemon, bag, option), then `shot` |
 | Selling, held items, PC boxes | `press` and `shot` |
@@ -183,6 +183,11 @@ When extending `playtest.py`:
   `BattlePokemon`, `Pokemon`, `Main`, `Task`, `MapHeader` or tileset structs, update them.
 - If `struct BattleMove` has a `split` member (expected at byte 9), it decides whether a
   move is physical or special. Without one, the type does, as in the original game.
+
+**Hard Mode**
+- The tool sees the flag: it uses no items in battle, and the grind limit stops at the level cap.
+- The cap also applies after a loss, and gym trainers and the leader's own Pokemon give experience.
+  A member that passes it cannot retry, so check the levels before entering and after losing.
 
 **Host**
 - Needs the `mgba` and `core18` snaps, `gcc` and `arm-none-eabi-nm`. The C shim is

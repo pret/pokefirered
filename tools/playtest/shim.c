@@ -92,6 +92,9 @@ bool pt_load_state(struct mCore *core, const char *path)
 {
     struct VFile *vf = VFileOpen(path, O_RDONLY);
     bool ok = vf && mCoreLoadStateNamed(core, vf, STATE_FLAGS);
+    // Right after a reset the CPU is in ARM mode, and mGBA restores a THUMB state one instruction too early,
+    // so that instruction runs twice. The first load sets the mode, the second one restores the state exactly.
+    ok = ok && vf->seek(vf, 0, SEEK_SET) == 0 && mCoreLoadStateNamed(core, vf, STATE_FLAGS);
     if (vf)
         vf->close(vf);
     return ok;

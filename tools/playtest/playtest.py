@@ -41,7 +41,7 @@ on from the same frame. Quote commands that take an argument ("goto 6,8").
   flash               light up a dark cave with a Pokemon that knows Flash
   trashcans           solve Vermilion Gym's switches from the text on screen
   doors               Silph Co.: open every Card Key door you can reach on this floor
-  deposit N           in a Pokemon Center: put party member N in box 1 (gym party limits)
+  deposit N|NAME      in a Pokemon Center: put party member N in box 1 (gym party limits)
   withdraw SPECIES    in a Pokemon Center: take a Pokemon back from box 1
   record NAME         start a run folder, playtests/NAME, for the outputs below
   snap NAME           screenshot into the run folder
@@ -59,7 +59,7 @@ on from the same frame. Quote commands that take an argument ("goto 6,8").
   menu ENTRY          open pokedex, pokemon, bag, card, save or option from Start
   use ITEM N          use an item on party member N, in the field or in battle
   switch N            in battle, change to party member N and stop at the next turn
-  lead N              move party member N to the front, swapping places
+  lead N|NAME         move party member N to the front, swapping places
   shop                what the clerk in this Mart sells (you must be in one)
   buy ITEM[*N] ...    buy from the clerk, with _ for spaces: buy POKé_BALL*5
   talkto ID           walk up to an object listed by `info` and talk to it
@@ -772,9 +772,14 @@ class Game:
         text = self.text(self.mem('gDisplayedStringBattle', 300)).replace('\n', ' ')
         return 'A' if 'Stop learning' in text else 'B'  # B declines the move; A confirms giving up
 
+    def hard_mode(self):
+        return bool(self.flag(self.sys_flags + 0x2B))
+
     def potion_refused(self, key):
         """Why the ration forbids another Potion for this Pokemon in this battle, or None."""
         used = (self.record or {}).get('potions', {})
+        if self.hard_mode():
+            return 'Hard Mode allows no items in battle'
         if sum(used.values()) >= POTIONS_PER_BATTLE:
             return f'{POTIONS_PER_BATTLE} Potions were used in this battle'
         if used.get(key.hex(), 0) >= POTIONS_PER_MON:
@@ -951,6 +956,8 @@ class Game:
                     print('  |', text.replace('\n', ' / '))
                 if ' used' in text.replace('\n', ' ') or 'sent out' in text.replace('\n', ' '):
                     state.update(tried=None, refused=set())
+                if 'prevents' in text or 'can’t escape' in text.replace('\n', ' ').lower():
+                    state['trapped'] = True
                 if 'would like' in text:
                     record['who'] = text.split('would like')[0].replace('\n', ' ').strip()
                 if "doesn’t affect" in text and foe and me and 'pick' in state:
@@ -1009,8 +1016,6 @@ class Game:
                     record['turns'] += 1
                     rounds = rounds if record['turns'] > 80 else 0
                     choice = 'attack'
-                    if 'prevents' in text or 'can’t escape' in text.replace('\n', ' ').lower():
-                        state['trapped'] = True
                     if auto and len(ours) == 1 and not (state.get('trapped') and wild):
                         choice, detail = self.decide(me, foe, wild, state)
                     if choice == 'switch':
@@ -1341,10 +1346,10 @@ class Game:
         if name == 'none':
             return 100, 'no gym'
         n, _, levels = self.leader(self.find_map(name))
-        mean, top = sum(levels) / len(levels), max(levels)
+        mean, top = sum(levels) / len(levels), max(levels) - self.hard_mode()  # Hard Mode's level cap is one lower
         if n in self.config.get('lost to', []):
-            return top, f'{name}: after a defeat, up to the leader\'s highest level'
-        return min(top, round(mean) + 1), f'{name}: average {mean:.1f}, highest {top}; the highest is allowed only after a defeat'
+            return top, f'{name}: after a defeat, up to L{top}'
+        return min(top, round(mean) + 1), f'{name}: average {mean:.1f}, up to L{top} only after a defeat'
 
     def aim(self, name):
         if name != 'none':
@@ -1500,6 +1505,11 @@ class Game:
     def key_of(self, slot):
         return self.mem('gPlayerParty', 8, slot * 100)  # personality and trainer ID
 
+    def slot_of(self, who):
+        """A party slot from its number (from 1) or a species name."""
+        names = [m['name'] for m in self.party()]
+        return names.index(who.upper()) if who.upper() in names else int(who) - 1
+
     def menu_slot(self, key):
         """Where a Pokemon is now: the battle party menu shows them in battle order."""
         return next(i for i in range(6) if self.key_of(i) == key)
@@ -1611,6 +1621,8 @@ class Game:
         rationed = fighting and name in HEALERS
         if rationed and self.potion_refused(key):
             return print('not allowed:', self.potion_refused(key))
+        if fighting and self.hard_mode():
+            return print('not allowed: Hard Mode allows no items in battle')
         if fighting and self.task('Task_HandleChooseMonInput') is None and not self.cursor_to('gActionSelectionCursor', 1):
             return print('not at the battle menu')
         if not fighting and not (self.free() and self.start_menu(2)):
@@ -2298,12 +2310,14 @@ class Game:
 
     def deposit(self, slot):
         """Put party member `slot` (2-6) in the first box, for gyms whose official limits the party."""
-        before = [m['name'] for m in self.party()]
-        if not 1 <= slot < len(before):
-            return print('pick a party member from 2 up')
+        key = self.key_of(slot)
         if not self.open_storage(1):
             return
         self.run(30)
+        before, slot = [m['name'] for m in self.party()], self.menu_slot(key)  # walking to the PC may change the order
+        if not 1 <= slot < len(before):
+            self.close_storage()
+            return print('the first party member cannot be deposited; `lead` someone else')
         self.tap('RIGHT')  # party slots 2-6 are in the right-hand column
         self.run(15)
         for _ in range(slot - 1):
@@ -2577,11 +2591,11 @@ def execute(g, line):
         g.config['bench'] = args
         g.keep_config()
     elif cmd == 'teach':
-        g.teach(args[0].upper(), int(args[1]) - 1, int(args[2]) - 1 if len(args) > 2 else None)
+        g.teach(args[0].upper(), g.slot_of(args[1]), int(args[2]) - 1 if len(args) > 2 else None)
     elif cmd == 'flash':
         g.flash()
     elif cmd == 'deposit':
-        g.deposit(int(args[0]) - 1)
+        g.deposit(g.slot_of(args[0]))
     elif cmd == 'withdraw':
         g.withdraw(' '.join(args).replace('_', ' '))
     elif cmd == 'doors':
@@ -2604,11 +2618,11 @@ def execute(g, line):
             g.tap('A')
             g.run(200)
     elif cmd == 'use':
-        g.use_item(args[0].replace('_', ' '), int(args[1]) - 1)
+        g.use_item(args[0].replace('_', ' '), g.slot_of(args[1]))
     elif cmd == 'switch':
         g.switch(int(args[0]) - 1)
     elif cmd == 'lead':
-        g.make_lead(int(args[0]) - 1)
+        g.make_lead(g.slot_of(args[0]))
     elif cmd == 'bag':
         g.show_bag()
     elif cmd == 'shop':

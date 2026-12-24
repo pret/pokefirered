@@ -47,7 +47,7 @@ Format per entry:
 - Added: 2026-12-22
 
 ## [BG-8] Game reset to the intro in the middle of a trainer battle (not reproduced)
-- Status: Open (needs repro; one round of testing done, no repro)
+- Status: Open (reproduced 2026-12-23; the repro is a playtest tool fault, independently confirmed; the first sighting is unproven)
 - Severity: High (if real)
 - Repro (only seen once):
   1. Load (local, gitignored) `playtests/2026-12-22-run3-squirtle/saves/cerulean.sav`. This is the run 3 save just before the Cerulean rival, though from the replay rather than the crashing attempt.
@@ -61,10 +61,18 @@ Format per entry:
 - Proposed fix: replay the battle several times from the save with mGBA logging on, using the new `pt_pc` probe in tools/playtest/shim.c. Save a state every turn so the frame before the reset can be inspected. Close the ticket if it doesn't reproduce after about 10 tries.
 - Added: 2026-12-22
 - Repro attempts: not reproduced in 10 of 10 replays from the save, with varied timing, 7-10 Aipom turns each and a state saved every turn (2026-12-22 on 234a849e3; details in (local, gitignored) `playtests/2026-12-22-REPORT.md`). Decided 2026-12-22: keep open for at least one more round of testing before closing, even though this round reached the "about 10 tries" above.
-- Last updated: 2026-12-22
+- Root cause of the 2026-12-23 repro (verified): the playtest tool. Right after a reset mGBA restores a THUMB savestate one instruction too early, so one instruction runs twice at the start of a tool call. Against Misty in Hard Mode the state had been saved inside `GetSubstruct` (src/pokemon.c), just before its jump table, so the game jumped to a garbage address and reset. It happened every time from that state, and never with the state loaded twice (tools/playtest/shim.c, `pt_load_state`, cb4a66fea). That the first sighting had the same cause is a hypothesis: that state no longer exists. States and steps: (local, gitignored) `playtests/2026-12-23-bg8-bg9-repro/`.
+- Independent check, 2026-12-23 (verified for the saved Misty battle, on the ROM of cb4a66fea):
+  - All steps of the repro README gave the expected results. With the old loader the state resets even with no buttons pressed.
+  - Cause, both directions: loading exactly and then repeating one instruction by hand brings the reset back; the old load with its program counter corrected by 2 bytes does not reset.
+  - More precise than the root cause above: a single load is wrong only when the CPU is in ARM mode and the saved THUMB program counter is not a multiple of 4 (791 of 791 such loads were 2 bytes early, 2026 of 2026 others exact).
+  - Compared with runs that were never reloaded, the fixed loader matched exactly at 216 of 216 points; the old one differed at 40 of 216.
+  - No reset or Bad EGG in 96 battles from the two saved states with the fixed loader, with varied timing and moves (many played out alike).
+  - Limits: only mGBA 0.8.4 was used, and the first sighting was not tested.
+- Last updated: 2026-12-23
 
 ## [BG-9] Foe name shows as "Bad EGG" after a trainer uses a healing item (not reproduced)
-- Status: Open (needs repro)
+- Status: Open (reproduced 2026-12-23; the repro is a playtest tool fault, independently confirmed; the first sighting is unproven)
 - Severity: Med
 - Repro (only seen once):
   1. Load (local, gitignored) `playtests/2026-12-21-run1-bulbasaur/saves/before-Surge.sav`.
@@ -76,7 +84,13 @@ Format per entry:
 - Added: 2026-12-22
 - Repro attempts: not reproduced in 26 battles from the save. In 14 of them Surge healed a Flaaffy that was not poisoned, and the next 4-15 turns were watched (2026-12-22 on 234a849e3; details in (local, gitignored) `playtests/2026-12-22-REPORT.md`). No enemy mon had its Bad EGG flag set.
 - Lead, hypothesis: `GetMonData` / `SetMonData` decrypt the party data in place, so a read from an interrupt at that moment would fail the checksum. No such read was found in `VBlankCB_Battle`; other interrupt handlers were not checked.
-- Last updated: 2026-12-22
+- Root cause of the 2026-12-23 repro (verified): the same playtest tool fault as BG-8. Against Misty, Bellsprout became "Bad EGG" and went from L19 to L27, because its stored checksum no longer matched its data. It happened every time from that state; with the fixed tool (cb4a66fea) the same commands gave a normal win and L20. That the first sighting had the same cause is a hypothesis. States and steps: (local, gitignored) `playtests/2026-12-23-bg8-bg9-repro/`.
+- Independent check, 2026-12-23 (verified for the saved Misty battle, on the ROM of cb4a66fea; the general results are under BG-8):
+  - The saved state is healthy: every party checksum is valid. The damage starts after the load.
+  - Path: the state was saved in `GetMonData3` -> `GetBoxMonData3` -> `CalculateBoxMonChecksum` -> `GetSubstruct` -> `__umodsi3`. The repeated shift makes `personality % 24` return 93404522 instead of 2, so the checksum is computed from the wrong data and no longer matches.
+  - Repeating that one instruction by hand after an exact load gives the same Bad EGG; correcting the old load by 2 bytes gives the normal win.
+  - Limits: the first sighting (Lt. Surge's Flaaffy) was not tested.
+- Last updated: 2026-12-23
 
 ## [BG-11] Pokédex rewards broken since KANTO_DEX_COUNT became 251 (Oak's rating, diploma, Trainer Card star)
 - Status: Open

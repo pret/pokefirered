@@ -186,8 +186,8 @@ When extending `playtest.py`:
 
 **Hard Mode**
 - The tool sees the flag: it uses no items in battle, and the grind limit stops at the level cap.
-- The cap also applies after a loss, and gym trainers and the leader's own Pokemon give experience.
-  A member that passes it cannot retry, so check the levels before entering and after losing.
+- Losing inside a gym raises that gym's cap to the party's highest level, so the same team can retry.
+  A member that passes the cap anywhere else is refused, so check the levels before entering.
 
 **Host**
 - Needs the `mgba` and `core18` snaps, `gcc` and `arm-none-eabi-nm`. The C shim is

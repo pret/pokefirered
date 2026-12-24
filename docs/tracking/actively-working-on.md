@@ -100,7 +100,7 @@ Format per entry:
 
 ## [AW-11] Hard Mode option
 - Source: PF-6
-- Status: Needs testing (played through Koga 2026-12-23; one decision left)
+- Status: Needs testing (played through Koga 2026-12-23; lockout fixed)
 - Context (branch `feat/hard-mode`, commits 2bf4a9624, fd64be4ad, cc7cff325, 4744a4ba6):
   - Chosen in the bedroom at the start of a new game, before the player can move, and confirmed with Yes/No (data/maps/PalletTown_PlayersHouse_2F/scripts.inc:28). Stored in `FLAG_SYS_HARD_MODE` (include/constants/flags.h:1377). Nothing changes it afterwards. Saves made before this are in Normal Mode.
   - No items in battle: trainer battles refuse the bag (src/battle_main.c:3189). In wild battles only Poké Balls can be used (`OpenContextMenu`, src/item_menu.c:1347). Opponents still use their items, and held items still work.
@@ -112,8 +112,10 @@ Format per entry:
   - Verified in the emulator: the choice (both modes, declining, B does nothing). All eight gyms let a party in at the cap and refuse one level above it, and let it in again in Normal Mode or once the leader is beaten. Bag, switch prompt and capture XP compared between the modes. Misty still uses her Super Potion. Bag refused in the first rival battle. GBA Kid. Party limit in Hard Mode. Cinnabar and Viridian in both modes: party at and over the limit, and leader beaten; in Normal Mode, gym still locked.
   - Played from a new game through Koga three times (2026-12-23, merged with dev e181c2727 on branch `hard-mode-playtest`; details in (local, gitignored) `playtests/2026-12-23-REPORT-hard-mode.md`). All three beat Koga, with 9-11 trainer battles lost each and 73-172 minutes of grinding, all of it before Misty and Lt. Surge or earlier. Tries per leader in the three runs: Brock 1/2/2, Misty 5/1/4, Lt. Surge 2/4/1, Erika 1/2/3, Koga 2/1/1. Double battles and the old man's catching tutorial work.
   - Verified in play: a loss can lock the team out. The official checks the level cap on every entry until the leader is beaten, but the gym's trainers and the leader's own Pokémon give experience, so a Pokémon that entered at the cap is refused on the retry (Misty twice, Lt. Surge, Koga). Levels cannot go down, so the player has to raise others.
+  - Lockout fixed (27d9a3002). Decided 2026-12-23: a loss raises that gym's cap to the highest level in the party that lost, never below the normal cap. `RaiseGymLevelCapAfterWhiteOut` (src/field_specials.c:2573) runs on every whiteout on a gym's map in Hard Mode (src/overworld.c:250) and stores the level in `VAR_GYM_LEVEL_CAPS` (0x408D, 8 variables that were unused, so the save layout is the same). `GetGymLevelCap` (src/scrcmd.c:2292) uses it, and the official states the raised cap. Rejected: no experience at the cap (feels bad to play), leaving the gym at will (does not cover the leader's own experience), a flat +1 (too little at Erika and Koga by estimate).
+  - Verified in the emulator, some cases with levels, HP or map set in memory: after a real loss to Koga a party with a L44 is let in again, and L45 is refused with "Lv. 44". Losing to a gym trainer (Misty's) and fainting from poison count too. A party that lost below the cap keeps the normal cap. A later loss never lowers it. Each of the eight gyms has its own value. Losses outside gyms and in Normal Mode change nothing. The value survives saving.
 - Remaining:
-  - Decide how to handle the lockout above. Options: no experience past the cap while that leader is unbeaten, or no level check after the first entry.
+  - Decide what to do about passing a cap before reaching the gym, which the lockout fix does not change: clearing Mt. Moon puts a team of three at L18-20, against Misty's cap of 20.
   - Consider whether leaders should still heal in Hard Mode: Erika and Koga each won a battle by healing their last or second Pokémon from 2% and 32% to full.
   - Not tested in play: the Teachy TV and the Berry Pouch in Hard Mode, an Egg in the party at a gym, and anything after Koga.
 - Last updated: 2026-12-23

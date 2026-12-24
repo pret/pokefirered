@@ -41,6 +41,7 @@
 #include "constants/menu.h"
 #include "constants/event_objects.h"
 #include "constants/metatile_labels.h"
+#include "constants/opponents.h"
 
 static EWRAM_DATA u8 sElevatorCurrentFloorWindowId = 0;
 static EWRAM_DATA u16 sElevatorScroll = 0;
@@ -2552,4 +2553,53 @@ static void Task_WingFlapSound(u8 taskId)
     }
     if (data[0] == gSpecialVar_0x8004 - 1)
         DestroyTask(taskId);
+}
+
+// The position in this list is the offset from VAR_GYM_LEVEL_CAPS
+static const u16 sGymLeaders[][2] =
+{
+    {MAP_PEWTER_CITY_GYM,     TRAINER_LEADER_BROCK},
+    {MAP_CERULEAN_CITY_GYM,   TRAINER_LEADER_MISTY},
+    {MAP_VERMILION_CITY_GYM,  TRAINER_LEADER_LT_SURGE},
+    {MAP_CELADON_CITY_GYM,    TRAINER_LEADER_ERIKA},
+    {MAP_FUCHSIA_CITY_GYM,    TRAINER_LEADER_KOGA},
+    {MAP_SAFFRON_CITY_GYM,    TRAINER_LEADER_SABRINA},
+    {MAP_CINNABAR_ISLAND_GYM, TRAINER_LEADER_BLAINE},
+    {MAP_VIRIDIAN_CITY_GYM,   TRAINER_LEADER_GIOVANNI},
+};
+
+// The battles inside a Gym can take a party past the level cap it entered under.
+// Remember its highest level, so that the same party may enter again (Hard Mode only).
+void RaiseGymLevelCapAfterWhiteOut(void)
+{
+    u8 i;
+    u8 level;
+
+    if (!FlagGet(FLAG_SYS_HARD_MODE))
+        return;
+
+    for (i = 0; i < NELEMS(sGymLeaders); i++)
+    {
+        if (gSaveBlock1Ptr->location.mapGroup == MAP_GROUP(sGymLeaders[i][0])
+         && gSaveBlock1Ptr->location.mapNum == MAP_NUM(sGymLeaders[i][0]))
+        {
+            level = GetPlayerPartyHighestLevel();
+            if (level > VarGet(VAR_GYM_LEVEL_CAPS + i))
+                VarSet(VAR_GYM_LEVEL_CAPS + i, level);
+            return;
+        }
+    }
+}
+
+// Returns 0 if the player has not lost in this leader's Gym
+u8 GetRaisedGymLevelCap(u16 trainerId)
+{
+    u8 i;
+
+    for (i = 0; i < NELEMS(sGymLeaders); i++)
+    {
+        if (sGymLeaders[i][1] == trainerId)
+            return VarGet(VAR_GYM_LEVEL_CAPS + i);
+    }
+    return 0;
 }

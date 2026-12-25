@@ -16,17 +16,17 @@ jobs:
       COMPARE: 1
     steps:
       - name: Checkout
-        uses: actions/checkout@master
+        uses: actions/checkout@main
 
       - name: Checkout agbcc
-        uses: actions/checkout@master
+        uses: actions/checkout@main
         with:
           path: 'agbcc'
           repository: 'pret/agbcc'
 
       - name: Checkout symbols
         if: ${{ github.event_name == 'push' }}
-        uses: actions/checkout@master
+        uses: actions/checkout@main
         with:
           path: 'symbols'
           ref: 'symbols'

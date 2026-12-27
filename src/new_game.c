@@ -16,6 +16,11 @@
 #include "battle_records.h"
 #include "pokemon_size_record.h"
 #include "pokemon_storage_system.h"
+#include "constants/species.h"
+#include "constants/pokemon.h"
+
+// Test build: seed the first PC box with the nine starter-line species at Lv. 100.
+void CreateBoxMonAt(u8 boxId, u8 boxPosition, u16 species, u8 level, u8 fixedIV, u8 hasFixedPersonality, u32 personality, u8 otIDType, u32 otID);
 #include "roamer.h"
 #include "item.h"
 #include "player_pc.h"
@@ -134,6 +139,18 @@ void NewGameInitData(void)
     gPlayerPartyCount = 0;
     ZeroPlayerPartyMons();
     ResetPokemonStorageSystem();
+
+    // Asterra starter test set. Keep these in Box 1 so the player can collect
+    // all nine immediately without consuming party slots.
+    CreateBoxMonAt(0, 0, SPECIES_BULBASAUR, 100, 31, FALSE, 0, OT_ID_PLAYER_ID, 0);
+    CreateBoxMonAt(0, 1, SPECIES_IVYSAUR, 100, 31, FALSE, 0, OT_ID_PLAYER_ID, 0);
+    CreateBoxMonAt(0, 2, SPECIES_VENUSAUR, 100, 31, FALSE, 0, OT_ID_PLAYER_ID, 0);
+    CreateBoxMonAt(0, 3, SPECIES_CHARMANDER, 100, 31, FALSE, 0, OT_ID_PLAYER_ID, 0);
+    CreateBoxMonAt(0, 4, SPECIES_CHARMELEON, 100, 31, FALSE, 0, OT_ID_PLAYER_ID, 0);
+    CreateBoxMonAt(0, 5, SPECIES_CHARIZARD, 100, 31, FALSE, 0, OT_ID_PLAYER_ID, 0);
+    CreateBoxMonAt(0, 6, SPECIES_SQUIRTLE, 100, 31, FALSE, 0, OT_ID_PLAYER_ID, 0);
+    CreateBoxMonAt(0, 7, SPECIES_WARTORTLE, 100, 31, FALSE, 0, OT_ID_PLAYER_ID, 0);
+    CreateBoxMonAt(0, 8, SPECIES_BLASTOISE, 100, 31, FALSE, 0, OT_ID_PLAYER_ID, 0);
     ClearRoamerData();
     gSaveBlock1Ptr->registeredItem = 0;
     ClearBag();

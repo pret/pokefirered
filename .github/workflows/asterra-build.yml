@@ -33,14 +33,14 @@ jobs:
 
       - name: Verify ROM output
         run: |
-          test -s firered_modern.gba
-          file firered_modern.gba
-          sha1sum firered_modern.gba
+          test -s pokefirered_modern.gba
+          file pokefirered_modern.gba
+          sha1sum pokefirered_modern.gba
 
       - name: Upload playable ROM artifact
         uses: actions/upload-artifact@v4
         with:
           name: shattered-meridian-gba
-          path: firered_modern.gba
+          path: pokefirered_modern.gba
           if-no-files-found: error
           retention-days: 30

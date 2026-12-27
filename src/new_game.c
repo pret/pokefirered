@@ -175,3 +175,5 @@ static void ResetMiniGamesResults(void)
     ResetPokemonJumpRecords();
     CpuFill16(0, &gSaveBlock2Ptr->berryPick, sizeof(struct BerryPickingResults));
 }
+
+// Build trigger: starter PC test set.
